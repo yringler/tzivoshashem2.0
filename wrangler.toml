@@ -30,7 +30,7 @@ migrations_dir = "migrations"
 # `npx wrangler kv namespace create LAYOUTS` → paste the id here.
 [[kv_namespaces]]
 binding = "LAYOUTS"
-id = "00000000000000000000000000000000"
+id = "4dda6daad3c143fbbbd969a696ab0705"
 
 [vars]
 # Public URL of the app (magic links, origin checks). Must match the custom domain in `routes` above.
