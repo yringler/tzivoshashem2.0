@@ -17,7 +17,7 @@ import { buildLayout } from '@th/print/layout';
 import { renderSheetsHtml } from '@th/print/html';
 import { ClaudeReadError, DEFAULT_MODEL, readNumbers, readOfficialSheet } from '@th/scan/claude';
 import { base64ToBytes } from '@th/scan/png';
-import { AUTH_ROUTES, authBaseUrl, createAuth, emailSenderFor, sessionUser, type SessionUser } from '@th/server/auth';
+import { AUTH_ROUTES, authBaseUrl, cookieDomainFor, createAuth, emailSenderFor, sessionUser, type SessionUser } from '@th/server/auth';
 import type { EmailSender } from '@th/server/email';
 import type { SharedEnv } from '@th/server/env';
 import { BASE_HEADERS, baseErrorResponse, html, HttpError, json, originGuard, readJson, withHeaders } from '@th/server/http';
@@ -201,8 +201,12 @@ export function createApp(deps: Deps = defaultDeps): { fetch(req: Request, env: 
     sessions.invalidate(user.id);
     const secure = new URL(req.url).protocol === 'https:';
     const res = json({ deleted: true });
+    // With COOKIE_DOMAIN the session cookies were set with Domain=…, and only a matching Domain clears them.
+    const domain = cookieDomainFor(env, authBaseUrl(env, req));
     for (const name of ['better-auth.session_token', 'better-auth.session_data', '__Secure-better-auth.session_token', '__Secure-better-auth.session_data']) {
-      res.headers.append('Set-Cookie', `${name}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${secure || name.startsWith('__Secure-') ? '; Secure' : ''}`);
+      for (const d of domain ? ['', `; Domain=${domain}`] : ['']) {
+        res.headers.append('Set-Cookie', `${name}=; Path=/${d}; Max-Age=0; HttpOnly; SameSite=Lax${secure || name.startsWith('__Secure-') ? '; Secure' : ''}`);
+      }
     }
     return res;
   }

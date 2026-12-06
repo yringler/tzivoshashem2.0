@@ -3,14 +3,17 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The kids' missions site (Worker tzivoshashem-kids + Preact web UI). Scaffold only so far: see docs/KIDS_APP_PLAN.md",
+  "description": "The kids' missions site (Worker tzivoshashem-kids + Preact web UI). See docs/KIDS_APP_DESIGN.md, docs/KIDS_APP_PLAN.md and docs/DEPLOY.md",
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.worker.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.node.json",
     "build": "tsx web/build.ts",
     "check": "tsx web/build.ts && wrangler deploy --dry-run --outdir dist/worker",
-    "dev": "tsx web/build.ts && wrangler dev --persist-to ../../.wrangler/state --port 8790"
+    "dev": "tsx web/build.ts && wrangler dev --persist-to ../../.wrangler/state --port 8790",
+    "demo": "tsx web/build.ts && tsx demo-server.ts"
   },
   "dependencies": {
+    "@fontsource/rubik": "^5.3.1",
+    "@hebcal/core": "^6.17.1",
     "@th/core": "workspace:*",
     "@th/server": "workspace:*",
     "preact": "^11.3.0"

@@ -60,6 +60,12 @@ importers:
 
   apps/kids:
     dependencies:
+      '@fontsource/rubik':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@hebcal/core':
+        specifier: ^6.17.1
+        version: 6.17.1
       '@th/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -184,6 +190,9 @@ importers:
       '@th/core':
         specifier: workspace:*
         version: link:../core
+      node-html-parser:
+        specifier: ^9.0.14
+        version: 9.0.14
 
 packages:
 
@@ -498,6 +507,9 @@ packages:
 
   '@fontsource/noto-sans@5.3.1':
     resolution: {integrity: sha512-jCGTbYXOPiAZJXQdxQU9DXhjBxLyfd4htSC8rcy0S7KQg0jsHQ7XfCasA4Uoth4ehDe4r+dhSpFb+Jy7ZRoohA==}
+
+  '@fontsource/rubik@5.3.1':
+    resolution: {integrity: sha512-QU6umDA1tqXYF9ryLhGa7VzA2BIV6fsALfEICmj4B89N+x4cT9utW07gm1JE0raPl3FqPfbnrXoLUGEKNaiksA==}
 
   '@hebcal/core@6.17.1':
     resolution: {integrity: sha512-M/Cez/pU18kfGtQdsaeF4K5LM5pasQz5vute1Bm1DE/hAU3+TZFzYS79XIJxycu63SraY7buYLUQnbTP2YSdnA==}
@@ -1948,6 +1960,8 @@ snapshots:
   '@fontsource/noto-sans-hebrew@5.3.1': {}
 
   '@fontsource/noto-sans@5.3.1': {}
+
+  '@fontsource/rubik@5.3.1': {}
 
   '@hebcal/core@6.17.1':
     dependencies:

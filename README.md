@@ -23,7 +23,7 @@ A pnpm workspace. Internal packages have no build step: their `exports` point st
 | `packages/testing/` (`@th/testing`) | Test helpers only: FakeD1 (node:sqlite + the real migrations), a fake tzivoshashem.com, the samples. |
 | `apps/cli/` (`@th/cli`) | `th children \| week \| mark \| print \| scan \| scan-official`. |
 | `apps/sheets/` (`@th/sheets-app`) | The paper app: Cloudflare Worker `tzivoshashem-paper` (`worker/`, `wrangler.toml`; Better Auth magic-link accounts on D1, per-user encrypted site credentials, AI quotas) and the mobile web UI (`web/`). Scanning runs in the phone's browser. |
-| `apps/kids/` (`@th/kids-app`) | The kids' missions site (Worker `tzivoshashem-kids`, Preact UI, same D1). **Scaffold only** for now; the API contract is `apps/kids/shared/contract.ts`. Plan: `docs/KIDS_APP_PLAN.md`, spec: `docs/KIDS_APP_DESIGN.md`. |
+| `apps/kids/` (`@th/kids-app`) | "My Missions", the kids' site for ticking off missions on a phone or tablet: Cloudflare Worker `tzivoshashem-kids` on a sibling subdomain (same D1 and secrets as the sheets app), Preact UI in Hebrew and English (right-to-left). Additive only, the current week and the two before it, with a Shabbos/Yom Tov rest screen. API contract: `apps/kids/shared/contract.ts`. Spec: `docs/KIDS_APP_DESIGN.md`, plan: `docs/KIDS_APP_PLAN.md`, screenshots: `docs/kids-screenshots/`. |
 | `migrations/` | D1 schema (`wrangler d1 migrations apply DB`, applied by the sheets app's deploy). |
 | `reference/` | The original reverse-engineering kit: docs and redacted samples. |
 | `docs/` | `DEPLOY.md` (Cloudflare), `VERIFY_LIVE.md` (checking the open questions against your own account), and the kids site's design and plan. |
@@ -44,6 +44,13 @@ pnpm check                      # wrangler deploy --dry-run for both Workers
 
 Web UI without secrets: `pnpm -F @th/sheets-app demo`, then open http://localhost:8788. Sign in with
 any email (the magic link is printed in the terminal) and connect with the password `demo`.
+
+Kids site without secrets: `pnpm -F @th/kids-app demo`, then open http://localhost:8789 (same sign-in: any
+email, link in the terminal, password `demo`). It runs the real kids Worker with a fake tzivoshashem.com that
+keeps writes and a fixed clock (Sunday 6 December 2026). Options go after the command:
+`--now=2026-12-12T01:00:00Z` (shows the Shabbos screen), `--closed-past-weeks`, `--latency=400`, `--fail-rate=0.1`,
+`--port=N`. For the UI over an in-memory mock API instead: `pnpm -F @th/kids-app exec tsx scripts/ui-preview.ts`
+(port 8791).
 Real Worker locally (`wrangler dev`, local D1) and deploying (GitHub Actions or by hand): see `docs/DEPLOY.md`.
 
 Numbers and the official sheet are read by Claude Haiku 5.5 (`DEFAULT_MODEL` in `packages/scan/src/claude.ts`, override with
@@ -51,7 +58,8 @@ Numbers and the official sheet are read by Claude Haiku 5.5 (`DEFAULT_MODEL` in 
 
 ## Safety defaults
 
-- Additive only.
+- Additive only. The kids site cannot un-tick anything or lower a number either: a mis-tap is undone in the
+  5-second take-back window, after that a parent fixes it on tzivoshashem.com.
 - Dry run unless `--yes` (CLI) or a confirmed plan (web; the Worker refuses if the live plan changed).
 - Writes are throttled to 250 ms, with one `updateMedalsRanks` per child and a re-fetch to verify.
 - Only the signed-in account's own children are touched (checked against that user's `getChildren`).

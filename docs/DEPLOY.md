@@ -20,16 +20,17 @@ What is stored (D1): the account email, sessions, the user's tzivoshashem.com pa
 daily AI-call counters and rate-limit counters. Printed sheet layouts (mission names and box positions, no child
 data) go in KV. Mission data, children and photos are **not** stored.
 
-The kids' missions Worker (`apps/kids`, `tzivoshashem-kids`) is only a scaffold so far. CI builds it and runs
-`wrangler deploy --dry-run` on it (`pnpm check`) but does not deploy it yet; its deploy steps (and pairing the
-generated secrets with this Worker) come with the kids Worker, see `docs/KIDS_APP_PLAN.md` §1.5.
+A second Worker, the kids' missions site (`apps/kids`, `tzivoshashem-kids`), can run next to it on a sibling
+subdomain with the same D1 database and secrets. It is optional and off until you turn it on: see
+[The kids app](#the-kids-app-my-missions) below.
 
 ## Deploying with GitHub Actions (recommended)
 
 Pushes to `main` run `.github/workflows/deploy.yml`: install, `pnpm typecheck`, `pnpm test`, `pnpm build`,
-`pnpm check` (`wrangler deploy --dry-run`), then, in `apps/sheets`, `wrangler d1 migrations apply DB --remote` and
-`wrangler deploy`. Generated secrets are created on the first
-deploy and never leave Cloudflare.
+`pnpm check` (`wrangler deploy --dry-run` for both Workers), then, in `apps/sheets`, `wrangler d1 migrations apply
+DB --remote` and `wrangler deploy`, and (only when the repository variable `DEPLOY_KIDS` is `true`) `wrangler deploy`
+in `apps/kids`. Generated secrets are created on the first deploy and never leave Cloudflare
+(`.github/scripts/worker-secrets.sh`).
 
 ### One-time setup
 
@@ -153,6 +154,103 @@ Connect attempts: 10/hour per user. Saves: 30/hour per user. Site requests: 300/
   This runs the real Worker code in Node with an in-memory D1 stand-in (node:sqlite plus the real migrations), a
   fake tzivoshashem.com built from the redacted samples, and a fake number reader. Sign in with any email. The
   link is printed in the terminal. Connect with the password `demo`.
+
+## The kids app ("My Missions")
+
+`apps/kids` is a second Worker, `tzivoshashem-kids`: a site where children tick off their own missions. It has no
+AI, no KV, no print or scan, and it never un-ticks anything. It uses **the same D1 database** (accounts, sessions,
+saved Tzivos Hashem passwords) and **the same generated secrets** as the sheets Worker, so a family connects once.
+Migrations are still applied only by the sheets app's deploy.
+
+### Where it lives: a sibling subdomain
+
+Put both apps on one domain you control, for example `sheets.example.org` and `kids.example.org` (Workers → the
+Worker → Settings → Domains & Routes → Add → Custom domain). With `COOKIE_DOMAIN = "example.org"` on **both**
+Workers, Better Auth sets the session cookie with `Domain=example.org`, so signing in on either app signs you in
+on both. Leave `COOKIE_DOMAIN` empty (the default) and each app keeps its own host-only cookie: everything works,
+the parent just signs in on each app separately. That is also what happens on `localhost` and on `*.workers.dev`
+(a cookie cannot be shared across `workers.dev`, and the Worker refuses `COOKIE_DOMAIN = "workers.dev"`).
+
+The Workers check the value at start-up: `COOKIE_DOMAIN` must be the app's own host or a parent of it (taken from
+`BETTER_AUTH_URL`), otherwise every request gets `503 server_misconfigured`. Changing `COOKIE_DOMAIN` later signs
+everyone out once (their old cookies were host-only).
+
+### One-time setup
+
+1. **Custom domains**: attach `kids.example.org` to the kids Worker (after its first deploy, or create the route
+   first) and, to share sign-in, move the sheets Worker to `sheets.example.org` too.
+2. **`apps/kids/wrangler.toml`**: paste the **same** D1 `database_id` as `apps/sheets/wrangler.toml`, then set
+   `[vars]`:
+
+   | Var | Example | What |
+   |---|---|---|
+   | `BETTER_AUTH_URL` | `https://kids.example.org` | The kids app's public URL (magic links, origin checks). |
+   | `EMAIL_FROM` | `My Missions <signin@example.org>` | Sender of the kids app's sign-in emails (Resend-verified domain). |
+   | `TIMEZONE` | `America/New_York` | Fallback only; the phone sends its own date and time zone. |
+   | `COOKIE_DOMAIN` | `example.org` | Shared sign-in (see above). Empty = host-only cookies. |
+   | `TRUSTED_ORIGINS` | `https://sheets.example.org` | The other app's origin, comma-separated if more. `https://` only (or `http://localhost`). |
+   | `SHEETS_APP_URL` | `https://sheets.example.org` | Parent-area link for connect, disconnect and delete account. |
+
+   In `apps/sheets/wrangler.toml` set `COOKIE_DOMAIN` to the same value and `TRUSTED_ORIGINS` to
+   `https://kids.example.org`. Commit both files.
+3. **Cloudflare API token**: the existing token already covers a second Worker (Workers Scripts: Edit). If you
+   restricted it to one Worker, widen it.
+4. **Turn it on**: GitHub → Settings → Secrets and variables → Actions → **Variables** → New repository variable
+   `DEPLOY_KIDS` = `true`. Push to `main` (or run the Deploy workflow).
+5. **Secrets**:
+   - **New installation** (nothing deployed yet): nothing to do. The first deploy generates `CREDENTIALS_KEY_V1`
+     and `BETTER_AUTH_SECRET` once and writes the same value to both Workers. `RESEND_API_KEY` is copied to both;
+     `ANTHROPIC_API_KEY` only to the sheets Worker.
+   - **Existing installation** (the sheets Worker already has its generated secrets): Cloudflare secrets cannot
+     be read back, so they cannot be copied to the new Worker. The first deploy with `DEPLOY_KIDS=true` deploys
+     the kids Worker, then stops at *Bootstrap generated secrets* with "Run the Pair kids app secrets workflow".
+     Run **Actions → Pair kids app secrets → Run workflow**, type `PAIR`, then re-run the deploy. Pairing writes a
+     new `CREDENTIALS_KEY_V<n+1>` and a new `BETTER_AUTH_SECRET` to both Workers. Effects: everyone is signed out
+     once; a saved password sealed with an older key shows "Ask a parent" (reconnect) in the kids app until the
+     sheets app re-seals it with the new key on its next use, or the parent re-enters the password in the kids app.
+     Older `CREDENTIALS_KEY_V*` stay on the sheets Worker only; delete them as described under *Rotating the
+     credentials key* when no rows use them.
+
+From then on every deploy checks that both Workers have the same highest `CREDENTIALS_KEY_V*` and both have
+`BETTER_AUTH_SECRET`, and fails with the pairing hint otherwise. The **Rotate credentials key** workflow adds the
+next version (the highest on either Worker, plus one) to both Workers when `DEPLOY_KIDS` is `true`.
+
+### By hand
+
+```sh
+cd apps/kids
+pnpm exec wrangler deploy                      # after pnpm build (root) or: pnpm -F @th/kids-app build
+# Shared secrets: the SAME values as the sheets Worker. If you generated those in CI you cannot read them back:
+# write one new value to both Workers instead (this is what the pair workflow does), e.g.
+v="$(openssl rand -base64 32 | tr -d '\n')"
+for app in ../sheets .; do printf '%s' "$v" | (cd "$app" && pnpm exec wrangler secret put CREDENTIALS_KEY_V2); done
+v="$(openssl rand -base64 32 | tr -d '\n')"
+for app in ../sheets .; do printf '%s' "$v" | (cd "$app" && pnpm exec wrangler secret put BETTER_AUTH_SECRET); done
+unset v
+pnpm exec wrangler secret put RESEND_API_KEY
+```
+
+(Use the next unused `CREDENTIALS_KEY_V<n>`.) Or, from the repository root with `CLOUDFLARE_API_TOKEN` set:
+`KIDS=true .github/scripts/worker-secrets.sh pair`.
+
+### Limits and behaviour worth knowing
+
+- Writes: only the current week and the two weeks before it, never a future day, never a delete or a lower
+  number. If tzivoshashem.com refuses a write to a past week, the kids app shows that week read-only from then on.
+- Rate limits (per user): magic links shared with the sheets app (5/hour per address, 20/hour per IP), connect
+  10/hour, saves 120 requests/hour and 600 marks/day, week and children reads 400/hour. One save per child at a time.
+- No data about children is stored: the Worker reads the week from tzivoshashem.com on each request.
+- Shabbos and Yom Tov: the phone shows a rest screen from candle lighting to nightfall (plus 30 minutes) and sends
+  nothing. This is a courtesy computed on the device from its time zone, not a server-side block.
+
+### Local development
+
+- **No secrets:** `pnpm -F @th/kids-app demo` → http://localhost:8789 (see README for options).
+- **Real Worker runtime, shared local D1:** create `apps/kids/.dev.vars` with `BETTER_AUTH_URL=http://localhost:8790`
+  and the **same** `BETTER_AUTH_SECRET` and `CREDENTIALS_KEY_V1` as `apps/sheets/.dev.vars`, then
+  `pnpm -F @th/kids-app dev` (port 8790; the local D1 state in the root `.wrangler/state` is shared with
+  `pnpm -F @th/sheets-app dev` on 8787). Leave `COOKIE_DOMAIN` unset. Browsers do not separate cookies by port,
+  so with the same `BETTER_AUTH_SECRET` one sign-in on `localhost` covers both apps.
 
 ## Known risk: tzivoshashem.com is itself behind Cloudflare
 

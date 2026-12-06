@@ -10,6 +10,7 @@
   },
   "include": [
     "worker/src/**/*.test.ts",
+    "worker/src/testing",
     "web/src/**/*.test.ts",
     "web/src/**/*.test.tsx",
     "shared/**/*.test.ts",

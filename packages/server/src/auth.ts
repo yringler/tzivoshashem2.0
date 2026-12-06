@@ -27,6 +27,13 @@ export interface AuthEnv {
   BETTER_AUTH_URL?: string;
   RESEND_API_KEY?: string;
   EMAIL_FROM?: string;
+  /**
+   * Share the session cookie between sibling subdomains, e.g. "example.org" for sheets.example.org and
+   * kids.example.org. Empty/unset = host-only cookies (one host, localhost, the demo).
+   */
+  COOKIE_DOMAIN?: string;
+  /** Extra origins Better Auth trusts (comma-separated, https:// only except localhost), e.g. the sibling app. */
+  TRUSTED_ORIGINS?: string;
 }
 
 export class ConfigError extends Error {}
@@ -69,15 +76,52 @@ export function confirmUrl(baseURL: string, verifyUrl: string): string {
   return out.toString();
 }
 
-export function createAuth(env: AuthEnv, opts: { baseURL: string; email: EmailSender }) {
+/** Registrable-domain suffixes a cookie Domain must never be (browsers drop them; they would cover strangers). */
+const PUBLIC_SUFFIXES = new Set(['workers.dev', 'pages.dev']);
+
+/**
+ * The validated cookie domain from COOKIE_DOMAIN, or null for host-only cookies. The app's own host must be the
+ * domain itself or one of its subdomains; a public suffix is refused.
+ */
+export function cookieDomainFor(env: AuthEnv, baseURL: string): string | null {
+  const raw = (env.COOKIE_DOMAIN ?? '').trim().toLowerCase().replace(/^\./, '');
+  if (raw === '') return null;
+  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(raw)) throw new ConfigError(`COOKIE_DOMAIN "${raw}" is not a domain name`);
+  if (PUBLIC_SUFFIXES.has(raw)) throw new ConfigError(`COOKIE_DOMAIN cannot be the public suffix ${raw}`);
+  const host = new URL(baseURL).hostname.toLowerCase();
+  if (host !== raw && !host.endsWith(`.${raw}`)) throw new ConfigError(`COOKIE_DOMAIN ${raw} does not cover this app's host ${host}`);
+  return raw;
+}
+
+/** baseURL plus TRUSTED_ORIGINS (trimmed; each must be an https:// origin, or http://localhost for development). */
+export function trustedOriginsFor(env: AuthEnv, baseURL: string): string[] {
+  const out = [baseURL];
+  for (const part of (env.TRUSTED_ORIGINS ?? '').split(',')) {
+    const t = part.trim().replace(/\/+$/, '');
+    if (t === '') continue;
+    let u: URL;
+    try {
+      u = new URL(t);
+    } catch {
+      throw new ConfigError(`TRUSTED_ORIGINS entry "${t}" is not a URL`);
+    }
+    if (u.origin !== t) throw new ConfigError(`TRUSTED_ORIGINS entry "${t}" must be a bare origin`);
+    if (u.protocol !== 'https:' && !isLocalUrl(t)) throw new ConfigError(`TRUSTED_ORIGINS entry "${t}" must use https://`);
+    if (!out.includes(t)) out.push(t);
+  }
+  return out;
+}
+
+export function createAuth(env: AuthEnv, opts: { baseURL: string; email: EmailSender; appName?: string }) {
   if (!env.BETTER_AUTH_SECRET || env.BETTER_AUTH_SECRET.length < 32) throw new ConfigError('BETTER_AUTH_SECRET must be set (32+ characters)');
+  const cookieDomain = cookieDomainFor(env, opts.baseURL);
   return betterAuth({
-    appName: 'Mission Sheets',
+    appName: opts.appName ?? 'Mission Sheets',
     database: env.DB,
     secret: env.BETTER_AUTH_SECRET,
     baseURL: opts.baseURL,
     basePath: '/api/auth',
-    trustedOrigins: [opts.baseURL],
+    trustedOrigins: trustedOriginsFor(env, opts.baseURL),
     emailAndPassword: { enabled: false },
     session: { expiresIn: SESSION_TTL_S, updateAge: 24 * 3600 },
     user: { changeEmail: { enabled: false }, deleteUser: { enabled: false } },
@@ -94,6 +138,7 @@ export function createAuth(env: AuthEnv, opts: { baseURL: string; email: EmailSe
     advanced: {
       ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] },
       defaultCookieAttributes: { sameSite: 'lax', httpOnly: true },
+      ...(cookieDomain ? { crossSubDomainCookies: { enabled: true, domain: cookieDomain } } : {}),
     },
     telemetry: { enabled: false },
     plugins: [

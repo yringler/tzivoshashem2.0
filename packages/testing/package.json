@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@th/core": "workspace:*"
+    "@th/core": "workspace:*",
+    "node-html-parser": "^9.0.14"
   }
 }

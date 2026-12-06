@@ -1,5 +1,5 @@
-# Cloudflare Worker for the kids' missions site. SCAFFOLD: the Worker only serves web/dist and answers 404 on
-# /api for now (docs/KIDS_APP_PLAN.md §2). Same D1 database as the sheets app (apps/sheets/wrangler.toml).
+# Cloudflare Worker for the kids' missions site: serves web/dist and the kids JSON API (worker/src/app.ts,
+# docs/KIDS_APP_PLAN.md §2). Same D1 database and secrets as the sheets app (apps/sheets/wrangler.toml).
 name = "tzivoshashem-kids"
 main = "worker/src/index.ts"
 compatibility_date = "2026-11-25"

@@ -43,7 +43,8 @@ export interface SiteSessions {
   siteFor(env: SharedEnv, user: SessionUser): Promise<UserSite>;
   /** Runs `fn` with the user's site session; on AuthError logs in afresh once. */
   withSite<T>(env: SharedEnv, user: SessionUser, fn: (c: TzivosHashemClient) => Promise<T>): Promise<T>;
-  familyChildren(env: SharedEnv, user: SessionUser): Promise<ChildSummary[]>;
+  /** The family's children (cached 5 minutes per isolate; `fresh` bypasses the cache, e.g. after a promotion). */
+  familyChildren(env: SharedEnv, user: SessionUser, opts?: { fresh?: boolean }): Promise<ChildSummary[]>;
   /** Only ever touch this user's own children (the site does not obviously enforce it). */
   ownChild(env: SharedEnv, user: SessionUser, id: ChildId): Promise<ChildSummary>;
   fetchWeek(env: SharedEnv, user: SessionUser, childId: ChildId, weekJdn: Jdn | undefined): Promise<MissionWeek>;
@@ -127,9 +128,9 @@ export function createSiteSessions(deps: SiteDeps): SiteSessions {
     }
   }
 
-  async function familyChildren(env: SharedEnv, user: SessionUser): Promise<ChildSummary[]> {
+  async function familyChildren(env: SharedEnv, user: SessionUser, opts: { fresh?: boolean } = {}): Promise<ChildSummary[]> {
     const s = await siteFor(env, user);
-    if (s.children && nowMs() - s.children.at < CHILDREN_TTL_MS) return s.children.list;
+    if (!opts.fresh && s.children && nowMs() - s.children.at < CHILDREN_TTL_MS) return s.children.list;
     const list = summarizeChildren(await withSite(env, user, (c) => c.getChildren()));
     const cur = sites.get(user.id, nowMs());
     if (cur) cur.children = { at: nowMs(), list };

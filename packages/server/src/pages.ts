@@ -3,7 +3,7 @@ const esc = (s: string): string =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
 
 const STYLE = `body{font:18px/1.45 system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#f5f7ff;color:#1e1b4b}
-main{background:#fff;padding:28px;border-radius:18px;box-shadow:0 6px 24px #0002;width:min(92vw,380px);text-align:center}
+main{background:#fff;padding:28px;border-radius:18px;box-shadow:0 6px 24px #0002;box-sizing:border-box;width:min(92vw,380px);text-align:center}
 h1{font-size:24px;margin:0 0 12px}p{margin:0 0 16px}
 a.btn{display:block;font-size:20px;padding:16px;border-radius:14px;background:#4f46e5;color:#fff;font-weight:700;text-decoration:none}
 .muted{color:#6b7280;font-size:15px;margin-top:16px}`;

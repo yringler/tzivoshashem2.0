@@ -121,20 +121,30 @@ export interface RateRule {
   max: number;
 }
 
-/** Fixed-window counter, one atomic UPSERT. */
-export async function rateLimit(db: D1Database, key: string, rule: RateRule, nowMs: number): Promise<{ allowed: boolean; retryAfter: number }> {
+/**
+ * Fixed-window counter, one atomic UPSERT. `cost` counts that many units at once (e.g. a batch of marks); a
+ * request that would cross `max` is refused, and its units still count (the window is spent either way).
+ */
+export async function rateLimit(
+  db: D1Database,
+  key: string,
+  rule: RateRule,
+  nowMs: number,
+  cost = 1,
+): Promise<{ allowed: boolean; retryAfter: number }> {
+  if (!Number.isInteger(cost) || cost < 1) throw new RangeError(`bad rate limit cost ${cost}`);
   const now = Math.floor(nowMs / 1000);
   const r = await db
     .prepare(
-      `INSERT INTO app_rate_limit (key, window_start, count) VALUES (?1, ?2, 1)
+      `INSERT INTO app_rate_limit (key, window_start, count) VALUES (?1, ?2, ?4)
        ON CONFLICT(key) DO UPDATE SET
-         count = CASE WHEN window_start <= ?2 - ?3 THEN 1 ELSE count + 1 END,
+         count = CASE WHEN window_start <= ?2 - ?3 THEN ?4 ELSE count + ?4 END,
          window_start = CASE WHEN window_start <= ?2 - ?3 THEN ?2 ELSE window_start END
        RETURNING count, window_start`,
     )
-    .bind(key, now, rule.window)
+    .bind(key, now, rule.window, cost)
     .first<{ count: number; window_start: number }>();
-  const count = Number(r?.count ?? 1);
+  const count = Number(r?.count ?? cost);
   const start = Number(r?.window_start ?? now);
   return { allowed: count <= rule.max, retryAfter: Math.max(1, start + rule.window - now) };
 }

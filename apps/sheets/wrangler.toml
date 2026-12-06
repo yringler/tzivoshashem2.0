@@ -37,6 +37,11 @@ TIMEZONE = "America/New_York"
 # AI cost controls: calls per user per UTC day, and for the whole app per UTC day (0 = AI off).
 AI_DAILY_USER_LIMIT = "20"
 AI_DAILY_GLOBAL_LIMIT = "300"
+# Share the sign-in cookie with the kids app on a sibling subdomain, e.g. "example.org" (both apps on
+# *.example.org). Empty = host-only cookies (each app signs in on its own).
+COOKIE_DOMAIN = ""
+# e.g. "https://kids.example.org"
+TRUSTED_ORIGINS = ""
 # Optional: override the Claude model (default in packages/scan/src/claude.ts).
 # CLAUDE_MODEL = ""
 

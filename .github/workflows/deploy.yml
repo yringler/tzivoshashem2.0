@@ -59,36 +59,36 @@ jobs:
         working-directory: apps/sheets
         run: pnpm exec wrangler deploy
 
-      # Generated ONCE, inside Cloudflare only (never stored in GitHub, never printed).
+      # The kids Worker (apps/kids) deploys only once the repository variable DEPLOY_KIDS is "true" (Settings →
+      # Secrets and variables → Actions → Variables), after its wrangler.toml has the real database_id and URLs.
+      - name: Deploy kids Worker
+        if: vars.DEPLOY_KIDS == 'true'
+        working-directory: apps/kids
+        run: pnpm exec wrangler deploy
+
+      # Generated ONCE, inside Cloudflare only (never stored in GitHub, never printed), and written to both Workers
+      # in the same step (they share D1, so they must share the credentials key and the session-signing secret).
       # Never regenerated: losing the key makes stored Tzivos Hashem passwords undecryptable.
-      # Rotation = the "Rotate credentials key" workflow, which adds CREDENTIALS_KEY_V<n+1>.
+      # Rotation = the "Rotate credentials key" workflow; first kids deploy on an existing install = "Pair kids app secrets".
       - name: Bootstrap generated secrets (only if missing)
-        working-directory: apps/sheets
-        run: |
-          set -euo pipefail
-          existing="$(pnpm exec wrangler secret list --format json)"
-          if echo "$existing" | jq -e 'any(.[]; .name | test("^CREDENTIALS_KEY_V[0-9]+$"))' >/dev/null; then
-            echo "credentials key already present — leaving it alone"
-          else
-            echo "no credentials key — generating CREDENTIALS_KEY_V1"
-            openssl rand -base64 32 | tr -d '\n' | pnpm exec wrangler secret put CREDENTIALS_KEY_V1 >/dev/null
-          fi
-          if echo "$existing" | jq -e 'any(.[]; .name == "BETTER_AUTH_SECRET")' >/dev/null; then
-            echo "BETTER_AUTH_SECRET already present"
-          else
-            openssl rand -base64 32 | tr -d '\n' | pnpm exec wrangler secret put BETTER_AUTH_SECRET >/dev/null
-          fi
+        env:
+          KIDS: ${{ vars.DEPLOY_KIDS }}
+        run: .github/scripts/worker-secrets.sh bootstrap
 
       # Third-party keys live in GitHub secrets and are synced on every deploy (safe to overwrite).
+      # RESEND_API_KEY goes to both Workers, ANTHROPIC_API_KEY to the sheets Worker only.
       - name: Sync provider secrets
-        working-directory: apps/sheets
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          KIDS: ${{ vars.DEPLOY_KIDS }}
         run: |
           set -euo pipefail
-          for name in ANTHROPIC_API_KEY RESEND_API_KEY; do
-            value="${!name}"
-            if [ -z "$value" ]; then echo "::warning::$name is not set in GitHub secrets"; continue; fi
-            printf '%s' "$value" | pnpm exec wrangler secret put "$name" >/dev/null
-          done
+          put() {
+            local app="$1" name="$2" value="${!2}"
+            if [ -z "$value" ]; then echo "::warning::$name is not set in GitHub secrets"; return; fi
+            printf '%s' "$value" | (cd "$app" && pnpm exec wrangler secret put "$name" >/dev/null)
+          }
+          put apps/sheets ANTHROPIC_API_KEY
+          put apps/sheets RESEND_API_KEY
+          if [ "${KIDS:-}" = "true" ]; then put apps/kids RESEND_API_KEY; fi

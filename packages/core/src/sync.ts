@@ -1,5 +1,6 @@
 import type { TzivosHashemClient } from './client.js';
 import { weekStartFriday } from './jdn.js';
+import { isRangeActive } from './range.js';
 import { parseMissionPage, layoutHash } from './parseMissionPage.js';
 import type { ChildId, Jdn, Mission, MissionWeek, ScannedSheet, SyncPlan, WriteOp } from './types.js';
 
@@ -29,14 +30,7 @@ export interface PlanOptions {
   todayJdn: Jdn;
 }
 
-/**
- * A date-limited item (e.g. Chanukah) is writable once its range has started (as of today) and the
- * range overlaps the sheet's week. Judging by the *week* rather than only today lets a sheet that is
- * synced after the holiday ended still record it.
- */
-export function isRangeActive(range: { start: Jdn; end: Jdn }, weekStartJdn: Jdn, todayJdn: Jdn): boolean {
-  return range.start <= todayJdn && range.end >= weekStartJdn && range.start <= weekStartJdn + 6;
-}
+export { isRangeActive };
 
 const isNum = (c: object): c is { value: number | null } => 'value' in c;
 
