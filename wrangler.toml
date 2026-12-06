@@ -1,0 +1,22 @@
+# Cloudflare Worker for the paper mission sheets app. See docs/DEPLOY.md.
+name = "tzivoshashem-paper"
+main = "worker/src/index.ts"
+compatibility_date = "2026-11-25"
+# No nodejs_compat: core/, scan/ (claude, png, toSheet) and print/ (layout, html) are portable.
+
+# Static UI built by `pnpm web:build` into web/dist. run_worker_first keeps every asset behind the app gate.
+[assets]
+directory = "web/dist"
+binding = "ASSETS"
+run_worker_first = true
+
+# `npx wrangler kv namespace create LAYOUTS` → paste the id here.
+[[kv_namespaces]]
+binding = "LAYOUTS"
+id = "00000000000000000000000000000000"
+
+[vars]
+# "Today" for the never-write-future-days rule. Set to your family's time zone.
+TIMEZONE = "America/New_York"
+
+# Secrets (never in this file): wrangler secret put TH_USER / TH_PASS / ANTHROPIC_API_KEY / APP_PASSWORD
