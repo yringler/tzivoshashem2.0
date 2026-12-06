@@ -23,6 +23,7 @@
     "@fontsource/noto-sans": "^5.3.1",
     "@fontsource/noto-sans-hebrew": "^5.3.1",
     "@hebcal/core": "^6.17.1",
+    "better-auth": "1.7.29",
     "fast-png": "^8.0.0",
     "jpeg-js": "^0.4.4",
     "jsqr": "^1.4.0",

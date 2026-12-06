@@ -22,6 +22,11 @@ export interface ClientOptions {
   writeDelayMs?: number;
   /** Log function; receives already-redacted strings. */
   log?: (msg: string) => void;
+  /**
+   * Keep the username/password in memory so reads can re-authenticate transparently (default true, CLI).
+   * The Worker passes false: it decrypts the stored password only at the moment it logs in.
+   */
+  rememberCredentials?: boolean;
 }
 
 /** Strip secrets from anything we might log. */
@@ -66,11 +71,13 @@ export class TzivosHashemClient {
   private readonly log: (msg: string) => void;
   private readonly cookies = new Map<string, string>();
   private credentials: { username: string; password: string } | null = null;
+  private readonly rememberCredentials: boolean;
 
   constructor(opts: ClientOptions = {}) {
     this.base = opts.baseUrl ?? BASE;
     this.writeDelayMs = opts.writeDelayMs ?? 200;
     this.log = opts.log ?? (() => undefined);
+    this.rememberCredentials = opts.rememberCredentials ?? true;
   }
 
   get adminKey(): string | null {
@@ -141,7 +148,7 @@ export class TzivosHashemClient {
 
   async login(username: string, password: string): Promise<void> {
     this.cookies.clear();
-    this.credentials = { username, password };
+    this.credentials = this.rememberCredentials ? { username, password } : null;
     const res = await this.request('/mobile/reg/ajax/auth.php', {
       method: 'POST',
       form: { username, password },
