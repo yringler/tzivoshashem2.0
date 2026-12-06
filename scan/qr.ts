@@ -3,7 +3,7 @@
  */
 import jsQRModule from 'jsqr';
 import { decodeQrPayload, type GrayImage, type QrPayload, type Rect } from '../core/layout.js';
-import { crop, downscale, downscaleFactorFor, grayToRgba } from './image.js';
+import { boxBlur, crop, downscale, downscaleFactorFor, grayToRgba } from './image.js';
 
 type JsQrFn = (data: Uint8ClampedArray, width: number, height: number, opts?: { inversionAttempts?: 'dontInvert' | 'onlyInvert' | 'attemptBoth' | 'invertFirst' }) => { data: string } | null;
 
@@ -28,13 +28,14 @@ export interface QrResult {
   payload: QrPayload;
   text: string;
   /** Which attempt succeeded (for warnings/debugging). */
-  source: 'rect' | 'top' | 'page' | 'original';
+  source: 'rect' | 'topRight' | 'top' | 'page' | 'original';
 }
 
 /**
  * Find and parse the sheet QR.
- * Tries, in order: an explicit mm rect on the rectified page (if given), the top third of the
- * rectified page, the whole rectified page, then the original image (downscaled to ≤2000 px).
+ * Tries, in order: an explicit mm rect on the rectified page (if given), the top-right band of the
+ * rectified page (where print/ puts it), the top third, the whole page, then the original image.
+ * Each region is tried lightly smoothed first (noise/JPEG grain trips jsQR's binariser) and raw.
  */
 export function findQr(
   rectified: GrayImage,
@@ -42,32 +43,33 @@ export function findQr(
   opts: { qrRectMm?: Rect; original?: GrayImage } = {},
 ): QrResult | null {
   const tryImg = (g: GrayImage, source: QrResult['source']): QrResult | null => {
-    const text = decodeQrText(g);
-    if (text === null) return null;
-    const payload = decodeQrPayload(text);
-    return payload ? { payload, text, source } : null;
+    for (const img of [boxBlur(g, 1), g]) {
+      const text = decodeQrText(img);
+      if (text === null) continue;
+      const payload = decodeQrPayload(text);
+      if (payload) return { payload, text, source };
+    }
+    return null;
   };
+  const W = rectified.width;
+  const H = rectified.height;
+  const regions: [GrayImage, QrResult['source']][] = [];
   if (opts.qrRectMm) {
     const r = opts.qrRectMm;
     const m = 6; // mm margin (quiet zone + misregistration)
-    const g = crop(rectified, (r.x - m) * pxPerMm, (r.y - m) * pxPerMm, (r.w + 2 * m) * pxPerMm, (r.h + 2 * m) * pxPerMm);
-    const res = tryImg(g, 'rect');
+    regions.push([crop(rectified, (r.x - m) * pxPerMm, (r.y - m) * pxPerMm, (r.w + 2 * m) * pxPerMm, (r.h + 2 * m) * pxPerMm), 'rect']);
+  }
+  regions.push([crop(rectified, Math.round(W * 0.45), 0, W - Math.round(W * 0.45), Math.round(H * 0.2)), 'topRight']);
+  regions.push([crop(rectified, 0, 0, W, Math.round(H / 3)), 'top']);
+  regions.push([rectified, 'page']);
+  for (const [g, source] of regions) {
+    const res = tryImg(g, source);
     if (res) return res;
   }
-  const top = crop(rectified, 0, 0, rectified.width, Math.round(rectified.height / 3));
-  const t = tryImg(top, 'top');
-  if (t) return t;
-  const p = tryImg(rectified, 'page');
-  if (p) return p;
   if (opts.original) {
     const o = opts.original;
-    const f = downscaleFactorFor(o, 2000);
-    const res = tryImg(downscale(o, f), 'original');
+    const res = tryImg(downscale(o, downscaleFactorFor(o, 2000)), 'original');
     if (res) return res;
-    if (f > 1) {
-      const res2 = tryImg(o, 'original');
-      if (res2) return res2;
-    }
   }
   return null;
 }

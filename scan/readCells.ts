@@ -20,8 +20,9 @@ export interface ReadCellsOptions {
   digitInset?: number;
   /**
    * A pixel counts as ink when it is darker than (1 - darkRel) × local paper white.
-   * Default 0.25 (pencil on paper is typically 35–60 % darker than the paper around it; shadows
-   * and vignetting are removed by measuring white locally).
+   * Default 0.18: light pencil is often only ~30–40 % darker than the paper in a phone photo, and
+   * blurred stroke edges count only if the threshold is not too strict. Paper noise/JPEG grain stays
+   * well under 18 % because white is measured locally (shadows/vignetting cancel out).
    */
   darkRel?: number;
 }
@@ -62,7 +63,7 @@ function cropMm(page: GrayImage, r: Rect, marginMm: number, pxPerMm: number): Gr
 
 export function readCell(page: GrayImage, cell: LayoutCell, pxPerMm: number, opts: ReadCellsOptions = {}): CellReading {
   const th = opts.thresholds ?? DEFAULT_THRESHOLDS;
-  const darkRel = opts.darkRel ?? 0.25;
+  const darkRel = opts.darkRel ?? 0.18;
   const white = localWhite(page, cell.rect, pxPerMm);
   const threshold = white * (1 - darkRel);
   if (cell.kind === 'checkbox') {

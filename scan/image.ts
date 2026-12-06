@@ -62,7 +62,7 @@ export function downscale(g: GrayImage, factor: number): GrayImage {
         let s = 0;
         const base = row + x * f;
         for (let dx = 0; dx < f; dx++) s += src[base + dx]!;
-        acc[x] += s;
+        acc[x] = acc[x]! + s;
       }
     }
     const orow = y * w;

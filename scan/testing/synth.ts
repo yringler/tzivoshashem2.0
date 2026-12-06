@@ -59,6 +59,13 @@ export class PageCanvas {
     this.img = { width: w, height: h, data: new Uint8Array(w * h).fill(paper) };
   }
 
+  /** Wrap an existing page raster (e.g. a rendered print) so marks can be drawn on it. */
+  static fromImage(img: GrayImage, page: { w: number; h: number }): PageCanvas {
+    const c = new PageCanvas(page, img.width / page.w);
+    (c as { img: GrayImage }).img = { width: img.width, height: img.height, data: img.data.slice() };
+    return c;
+  }
+
   /** Fill a mm rect (darken-only blend with antialiased edges). */
   fillRect(r: Rect, v: number): void {
     const s = this.pxPerMm;
@@ -275,10 +282,6 @@ export function photograph(pageImg: GrayImage, page: { w: number; h: number }, o
   const s = ph / page.h;
   const pw = page.w * s;
   const margin = (opts.margin ?? 0.08) * ph;
-  const W = Math.round(pw + 2 * margin + ph * 0.12);
-  const Hh = Math.round(ph + 2 * margin + ph * 0.12);
-  const cx = W / 2;
-  const cy = Hh / 2;
   const k = opts.keystone ?? 0;
   const j = (opts.jitter ?? 0) * pw;
   // Page corners in an upright frame centred at the origin, with keystone + jitter.
@@ -291,7 +294,14 @@ export function photograph(pageImg: GrayImage, page: { w: number; h: number }, o
   const th = (((opts.rotationDeg ?? 0) + (opts.rotate180 ? 180 : 0)) * Math.PI) / 180;
   const ct = Math.cos(th);
   const st = Math.sin(th);
-  const dst = local.map((p) => ({ x: cx + p.x * ct - p.y * st, y: cy + p.x * st + p.y * ct }));
+  const rot = local.map((p) => ({ x: p.x * ct - p.y * st, y: p.x * st + p.y * ct }));
+  const minX = Math.min(...rot.map((p) => p.x));
+  const minY = Math.min(...rot.map((p) => p.y));
+  const W = Math.round(Math.max(...rot.map((p) => p.x)) - minX + 2 * margin);
+  const Hh = Math.round(Math.max(...rot.map((p) => p.y)) - minY + 2 * margin);
+  const cx = W / 2;
+  const cy = Hh / 2;
+  const dst = rot.map((p) => ({ x: p.x - minX + margin, y: p.y - minY + margin }));
   const src: Point[] = [
     { x: 0, y: 0 },
     { x: page.w, y: 0 },
