@@ -38,7 +38,8 @@ deploy and never leave Cloudflare.
 
    - `BETTER_AUTH_URL`: the app's public URL, `https://missions.torahlearningtools.com`. It must match the
      custom domain in `routes`. Magic links point here, and requests from other origins are refused.
-   - `EMAIL_FROM`: `Mission Sheets <signin@torahlearningtools.com>`. Its domain must be verified in Resend (step 2).
+   - `EMAIL_FROM`: `Mission Sheets <admin@mail.torahlearningtools.com>`. In Resend (step 2), add and verify
+     the domain `mail.torahlearningtools.com` (not the apex), so the email DNS records stay off the main domain.
 
    The app is served on the Custom Domain `missions.torahlearningtools.com` (`routes` in `wrangler.toml`;
    `workers_dev = false`). The zone `torahlearningtools.com` must be on the same Cloudflare account; the first

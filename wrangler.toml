@@ -36,7 +36,7 @@ id = "00000000000000000000000000000000"
 # Public URL of the app (magic links, origin checks). Must match the custom domain in `routes` above.
 BETTER_AUTH_URL = "https://missions.torahlearningtools.com"
 # Sender for magic-link emails; the domain must be verified in Resend.
-EMAIL_FROM = "Mission Sheets <signin@torahlearningtools.com>"
+EMAIL_FROM = "Mission Sheets <admin@mail.torahlearningtools.com>"
 # "Today" for the never-write-future-days rule.
 TIMEZONE = "America/New_York"
 # AI cost controls: calls per user per UTC day, and for the whole app per UTC day (0 = AI off).
