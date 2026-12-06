@@ -154,7 +154,7 @@ export async function run(args: string[]): Promise<number> {
         toRead.map((c) => ({ ...(c.dayIndex !== undefined ? { dayIndex: c.dayIndex } : {}), missionKey: c.missionKey, png: encodeGrayPng(c.crop) })),
         {
           apiKey,
-          ...(process.env['ANTHROPIC_MODEL'] ? { model: process.env['ANTHROPIC_MODEL'] } : {}),
+          ...((process.env['CLAUDE_MODEL'] || process.env['ANTHROPIC_MODEL']) ? { model: (process.env['CLAUDE_MODEL'] || process.env['ANTHROPIC_MODEL']) as string } : {}),
           context: first.layout.missions.map((m) => ({ missionKey: m.key, name: m.name })),
         },
       );

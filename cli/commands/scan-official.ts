@@ -80,7 +80,7 @@ export async function run(args: string[]): Promise<number> {
   const { sheet, review } = await readOfficialSheet(image, live, {
     apiKey,
     allowRemovals,
-    ...(process.env['ANTHROPIC_MODEL'] ? { model: process.env['ANTHROPIC_MODEL'] } : {}),
+    ...((process.env['CLAUDE_MODEL'] || process.env['ANTHROPIC_MODEL']) ? { model: (process.env['CLAUDE_MODEL'] || process.env['ANTHROPIC_MODEL']) as string } : {}),
   });
 
   const names = new Map(live.missions.map((m) => [m.key, `${m.section} / ${m.name}`]));

@@ -6,6 +6,9 @@
  *    parsed mission list; the output schema mirrors the week's missions exactly, so the model can't invent rows.
  *
  * Both use structured outputs (`output_config.format` json_schema) and then re-validate the result in code.
+ * The model is Claude Haiku 5.5 (cheap enough to open the app to anyone): it supports structured outputs and
+ * `effort`, but has no server-side refusal fallback, so a refusal is surfaced as a ClaudeReadError (the UI then
+ * asks the user to type the numbers / review by hand). max_tokens is kept tight to cap the cost of one call.
  * The client is constructed with explicit options (apiKey + baseURL) so it never picks up ambient
  * ANTHROPIC_BASE_URL / ANTHROPIC_AUTH_TOKEN / profile credentials from the environment.
  */
@@ -16,7 +19,8 @@ import type { Mission, MissionWeek, ScannedCell, ScannedSheet } from '../core/ty
 import { bytesToBase64 } from './png.js';
 import type { ReviewItem } from './toSheet.js';
 
-export const DEFAULT_MODEL = 'claude-sonnet-5-5';
+/** Override per deployment with the Worker var CLAUDE_MODEL (CLI: env CLAUDE_MODEL). */
+export const DEFAULT_MODEL = 'claude-haiku-5-5';
 export const DEFAULT_ANTHROPIC_BASE_URL = 'https://api.anthropic.com';
 
 export interface ClaudeOptions {
@@ -62,32 +66,28 @@ function makeClient(opts: ClaudeOptions): Anthropic {
 
 type JsonSchema = Record<string, unknown>;
 
-/**
- * One structured-output request. Server-side fallback ("default") is enabled so a classifier false
- * positive on a kid's worksheet photo doesn't become an outage; a final refusal is still surfaced as an error.
- */
+/** One structured-output request. Thinking stays adaptive (the default); `effort` bounds how much it thinks. */
 async function structuredCall(
   opts: ClaudeOptions,
   req: {
     system: string;
-    content: Anthropic.Beta.BetaContentBlockParam[];
+    content: Anthropic.ContentBlockParam[];
     schema: JsonSchema;
     effort: 'low' | 'medium' | 'high';
+    maxTokens: number;
   },
 ): Promise<unknown> {
   const client = makeClient(opts);
-  const res = await client.beta.messages.create({
+  const res = await client.messages.create({
     model: opts.model ?? DEFAULT_MODEL,
-    max_tokens: 16000,
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
+    max_tokens: req.maxTokens,
     system: req.system,
     messages: [{ role: 'user', content: req.content }],
     output_config: { effort: req.effort, format: { type: 'json_schema', schema: req.schema } },
   });
   if (res.stop_reason === 'refusal') throw new ClaudeReadError('The model declined to read this image');
   if (res.stop_reason === 'max_tokens') throw new ClaudeReadError('Model output was truncated (max_tokens)');
-  const text = res.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text').map((b) => b.text).join('');
+  const text = res.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').map((b) => b.text).join('');
   try {
     return JSON.parse(text) as unknown;
   } catch {
@@ -168,6 +168,11 @@ export function validateNumberOutput(raw: unknown, crops: Pick<NumberCrop, 'miss
   });
 }
 
+/** ~45 output tokens per reading plus room for (low-effort) thinking. */
+export const numbersMaxTokens = (n: number): number => Math.min(8000, 1500 + 60 * n);
+/** One object per mission (≤ ~60 tokens each for a full week) plus medium-effort thinking. */
+export const OFFICIAL_MAX_TOKENS = 8000;
+
 const DAY_NAMES = ['Friday', 'Shabbos', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 
 /** Read all number crops in ONE request. Returns one reading per crop, in input order. */
@@ -179,7 +184,7 @@ export async function readNumbers(
   if (crops.length > 100) throw new ClaudeReadError(`Too many crops (${crops.length}); max 100 per request`);
   const names = new Map((opts.context ?? []).map((c) => [c.missionKey, c.name]));
   const ids = crops.map((_, i) => `c${i}`);
-  const content: Anthropic.Beta.BetaContentBlockParam[] = [];
+  const content: Anthropic.ContentBlockParam[] = [];
   crops.forEach((c, i) => {
     const what = names.get(c.missionKey);
     const day = c.dayIndex !== undefined ? `, ${DAY_NAMES[c.dayIndex] ?? `day ${c.dayIndex}`}` : '';
@@ -187,7 +192,7 @@ export async function readNumbers(
     content.push({ type: 'image', source: { type: 'base64', media_type: 'image/png', data: bytesToBase64(c.png) } });
   });
   content.push({ type: 'text', text: `Return one reading for each of these ${crops.length} crop ids: ${ids.join(', ')}.` });
-  const raw = await structuredCall(opts, { system: NUMBERS_SYSTEM, content, schema: numbersSchema(ids), effort: 'low' });
+  const raw = await structuredCall(opts, { system: NUMBERS_SYSTEM, content, schema: numbersSchema(ids), effort: 'low', maxTokens: numbersMaxTokens(crops.length) });
   return validateNumberOutput(raw, crops);
 }
 
@@ -277,7 +282,7 @@ export async function readOfficialSheet(
   const missions = officialMissions(week);
   if (missions.length === 0) throw new ClaudeReadError('Week has no writable missions');
   const days = Array.from({ length: 7 }, (_, d) => `${DAY_NAMES[d]} ${dateFromJdn(week.weekStartJdn + d).toISOString().slice(0, 10)}`);
-  const content: Anthropic.Beta.BetaContentBlockParam[] = [
+  const content: Anthropic.ContentBlockParam[] = [
     { type: 'image', source: { type: 'base64', media_type: image.mediaType, data: bytesToBase64(image.bytes) } },
     {
       type: 'text',
@@ -289,7 +294,7 @@ export async function readOfficialSheet(
       ].join('\n'),
     },
   ];
-  const raw = await structuredCall(opts, { system: OFFICIAL_SYSTEM, content, schema: officialSheetSchema(missions), effort: 'medium' });
+  const raw = await structuredCall(opts, { system: OFFICIAL_SYSTEM, content, schema: officialSheetSchema(missions), effort: 'medium', maxTokens: OFFICIAL_MAX_TOKENS });
   return officialToSheet(raw, week, missions, { allowRemovals: opts.allowRemovals ?? false, layoutHash: await layoutHash(week) });
 }
 

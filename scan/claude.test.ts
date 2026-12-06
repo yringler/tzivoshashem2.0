@@ -20,7 +20,7 @@ function mockFetch(output: unknown, extra: Record<string, unknown> = {}): { fetc
     const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     calls.push({ url, headers: new Headers(init?.headers), body: JSON.parse(String(init?.body)) as Record<string, unknown> });
     const msg = {
-      id: 'msg_test', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5',
+      id: 'msg_test', type: 'message', role: 'assistant', model: 'claude-haiku-5-5',
       content: [{ type: 'text', text: JSON.stringify(output) }],
       stop_reason: 'end_turn', stop_sequence: null, stop_details: null,
       usage: { input_tokens: 10, output_tokens: 10 },
@@ -52,9 +52,12 @@ describe('readNumbers', () => {
     const c = calls[0]!;
     expect(c.url.startsWith('https://api.anthropic.com/v1/messages')).toBe(true);
     expect(c.headers.get('x-api-key') ?? c.headers.get('authorization')).toMatch(/sk-test$/);
-    expect(c.headers.get('anthropic-beta')).toContain('server-side-fallback-2026-07-01');
-    expect(c.body['fallbacks']).toBe('default');
-    expect(c.body['model']).toBe('claude-sonnet-5-5');
+    // Haiku 5.5 has no server-side refusal fallback: neither the beta header nor `fallbacks` is sent.
+    expect(c.headers.get('anthropic-beta')).toBeNull();
+    expect(c.body['fallbacks']).toBeUndefined();
+    expect(c.body['model']).toBe('claude-haiku-5-5');
+    expect(c.body['max_tokens']).toBe(1500 + 60 * 3);
+    expect((c.body['output_config'] as { effort: string }).effort).toBe('low');
     const content = (c.body['messages'] as { content: { type: string; text?: string; source?: { data: string; media_type: string } }[] }[])[0]!.content;
     const images = content.filter((b) => b.type === 'image');
     expect(images).toHaveLength(3);
