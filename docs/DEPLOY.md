@@ -36,9 +36,18 @@ deploy and never leave Cloudflare.
    Paste both ids into `wrangler.toml` (`[[d1_databases]] database_id` and `[[kv_namespaces]] id`). Also set
    these `[vars]` there:
 
-   - `BETTER_AUTH_URL`: the app's public URL, e.g. `https://tzivoshashem-paper.<subdomain>.workers.dev` or your
-     custom domain. Magic links point here, and requests from other origins are refused.
-   - `EMAIL_FROM`: e.g. `Mission Sheets <signin@yourdomain.org>`. Its domain must be verified in Resend (step 2).
+   - `BETTER_AUTH_URL`: the app's public URL, `https://missions.torahlearningtools.com`. It must match the
+     custom domain in `routes`. Magic links point here, and requests from other origins are refused.
+   - `EMAIL_FROM`: `Mission Sheets <admin@mail.torahlearningtools.com>`. In Resend (step 2), add and verify
+     the domain `mail.torahlearningtools.com` (not the apex), so the email DNS records stay off the main domain.
+   - `EMAIL_REPLY_TO`: `admin@torahlearningtools.com`. Replies to sign-in emails go here. The apex domain's
+     mail is hosted on Zoho, so its MX/SPF/DKIM records belong to Zoho; Resend's records live only under
+     `mail.torahlearningtools.com`, so the two don't overlap. Don't enable Cloudflare Email Routing on the apex:
+     it would replace Zoho's MX records.
+
+   The app is served on the Custom Domain `missions.torahlearningtools.com` (`routes` in `wrangler.toml`;
+   `workers_dev = false`). The zone `torahlearningtools.com` must be on the same Cloudflare account; the first
+   deploy creates the DNS record and certificate for the subdomain. Don't add a DNS record for it by hand.
    - `TIMEZONE`: "today" for the rule that future days are never written.
    - `AI_DAILY_USER_LIMIT` and `AI_DAILY_GLOBAL_LIMIT`: see *Cost controls* below.
 
@@ -56,7 +65,7 @@ deploy and never leave Cloudflare.
 
    | Secret | Value |
    |---|---|
-   | `CLOUDFLARE_API_TOKEN` | A Cloudflare API token with **Account · Workers Scripts: Edit**, **Account · D1: Edit**, **Account · Workers KV Storage: Edit** and **Account · Account Settings: Read** |
+   | `CLOUDFLARE_API_TOKEN` | A Cloudflare API token with **Account · Workers Scripts: Edit**, **Account · D1: Edit**, **Account · Workers KV Storage: Edit** and **Account · Account Settings: Read**, plus **Zone · Workers Routes: Edit** on `torahlearningtools.com` (for the Custom Domain) |
    | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare dashboard → Workers & Pages → Account ID |
    | `ANTHROPIC_API_KEY` | from step 3 |
    | `RESEND_API_KEY` | from step 2 |

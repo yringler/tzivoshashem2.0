@@ -27,6 +27,8 @@ export interface AuthEnv {
   BETTER_AUTH_URL?: string;
   RESEND_API_KEY?: string;
   EMAIL_FROM?: string;
+  /** Optional Reply-To address for outgoing email. */
+  EMAIL_REPLY_TO?: string;
 }
 
 export class ConfigError extends Error {}
@@ -44,7 +46,7 @@ const isLocalUrl = (u: string): boolean => {
 export function emailSenderFor(env: AuthEnv, baseURL: string): EmailSender {
   if (env.RESEND_API_KEY) {
     if (!env.EMAIL_FROM) throw new ConfigError('EMAIL_FROM is not configured');
-    return new ResendSender(env.RESEND_API_KEY, env.EMAIL_FROM);
+    return new ResendSender(env.RESEND_API_KEY, env.EMAIL_FROM, env.EMAIL_REPLY_TO || undefined);
   }
   if (isLocalUrl(baseURL)) return new ConsoleSender();
   throw new ConfigError('Email is not configured (RESEND_API_KEY)');
