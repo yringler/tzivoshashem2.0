@@ -24,7 +24,7 @@ run_worker_first = true
 [[d1_databases]]
 binding = "DB"
 database_name = "tzivoshashem"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "67ea0c75-c83b-4c8a-9087-f8eaab878995"
 migrations_dir = "migrations"
 
 # `npx wrangler kv namespace create LAYOUTS` → paste the id here.
