@@ -37,6 +37,8 @@ id = "00000000000000000000000000000000"
 BETTER_AUTH_URL = "https://missions.torahlearningtools.com"
 # Sender for magic-link emails; the domain must be verified in Resend.
 EMAIL_FROM = "Mission Sheets <admin@mail.torahlearningtools.com>"
+# Replies to sign-in emails go here (the From mailbox on the mail. subdomain has no inbox).
+EMAIL_REPLY_TO = "admin@torahlearningtools.com"
 # "Today" for the never-write-future-days rule.
 TIMEZONE = "America/New_York"
 # AI cost controls: calls per user per UTC day, and for the whole app per UTC day (0 = AI off).

@@ -40,6 +40,8 @@ deploy and never leave Cloudflare.
      custom domain in `routes`. Magic links point here, and requests from other origins are refused.
    - `EMAIL_FROM`: `Mission Sheets <admin@mail.torahlearningtools.com>`. In Resend (step 2), add and verify
      the domain `mail.torahlearningtools.com` (not the apex), so the email DNS records stay off the main domain.
+   - `EMAIL_REPLY_TO`: `admin@torahlearningtools.com`. Replies to sign-in emails go here, so that mailbox must
+     exist (set up mail for the apex domain, e.g. Cloudflare Email Routing forwarding it to your inbox).
 
    The app is served on the Custom Domain `missions.torahlearningtools.com` (`routes` in `wrangler.toml`;
    `workers_dev = false`). The zone `torahlearningtools.com` must be on the same Cloudflare account; the first
