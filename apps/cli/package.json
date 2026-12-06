@@ -1,0 +1,23 @@
+{
+  "name": "@th/cli",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The th command line tool",
+  "bin": {
+    "th": "./src/th.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@th/core": "workspace:*",
+    "@th/print": "workspace:*",
+    "@th/scan": "workspace:*",
+    "jpeg-js": "^0.4.4"
+  },
+  "devDependencies": {
+    "@th/testing": "workspace:*",
+    "fast-png": "^8.0.0"
+  }
+}

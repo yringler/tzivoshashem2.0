@@ -1,0 +1,16 @@
+{
+  "name": "@th/testing",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Test helpers: FakeD1, fake tzivoshashem.com, samples. Dev only; never imported by runtime code",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@th/core": "workspace:*"
+  }
+}

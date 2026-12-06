@@ -25,10 +25,11 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm typecheck:all
+      - run: pnpm -F @th/print exec playwright install --with-deps chromium
+      - run: pnpm typecheck
       - run: pnpm test
-      - run: pnpm worker:check
+      - run: pnpm build
+      - run: pnpm check
 
   deploy:
     needs: test
@@ -47,18 +48,22 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm web:build
+      - run: pnpm build
 
+      # The one place migrations are applied (one schema in migrations/, shared by every Worker on this D1).
       - name: Apply D1 migrations
+        working-directory: apps/sheets
         run: pnpm exec wrangler d1 migrations apply DB --remote
 
-      - name: Deploy Worker
+      - name: Deploy sheets Worker
+        working-directory: apps/sheets
         run: pnpm exec wrangler deploy
 
       # Generated ONCE, inside Cloudflare only (never stored in GitHub, never printed).
       # Never regenerated: losing the key makes stored Tzivos Hashem passwords undecryptable.
       # Rotation = the "Rotate credentials key" workflow, which adds CREDENTIALS_KEY_V<n+1>.
       - name: Bootstrap generated secrets (only if missing)
+        working-directory: apps/sheets
         run: |
           set -euo pipefail
           existing="$(pnpm exec wrangler secret list --format json)"
@@ -76,6 +81,7 @@ jobs:
 
       # Third-party keys live in GitHub secrets and are synced on every deploy (safe to overwrite).
       - name: Sync provider secrets
+        working-directory: apps/sheets
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}

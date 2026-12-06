@@ -7,53 +7,22 @@ settings:
 importers:
 
   .:
-    dependencies:
-      '@anthropic-ai/sdk':
-        specifier: ^1.17.0
-        version: 1.17.0(zod@4.6.7)
-      '@fontsource/noto-sans':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@fontsource/noto-sans-hebrew':
-        specifier: ^5.3.1
-        version: 5.3.1
-      '@hebcal/core':
-        specifier: ^6.17.1
-        version: 6.17.1
-      better-auth:
-        specifier: 1.7.29
-        version: 1.7.29(@opentelemetry/api@1.10.0)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)))
-      fast-png:
-        specifier: ^8.0.0
-        version: 8.0.0
-      jpeg-js:
-        specifier: ^0.4.4
-        version: 0.4.4
-      jsqr:
-        specifier: ^1.4.0
-        version: 1.4.0
-      node-html-parser:
-        specifier: ^9.0.14
-        version: 9.0.14
-      qrcode:
-        specifier: ^1.5.4
-        version: 1.5.4
     devDependencies:
       '@cloudflare/workers-types':
         specifier: ^5.20261203.1
         version: 5.20261203.1
+      '@th/testing':
+        specifier: workspace:*
+        version: link:packages/testing
       '@types/node':
         specifier: ^26.6.11
         version: 26.6.11
-      '@types/qrcode':
-        specifier: ^1.5.6
-        version: 1.5.6
+      better-auth:
+        specifier: 1.7.29
+        version: 1.7.29(@opentelemetry/api@1.10.0)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)))
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
-      playwright:
-        specifier: 1.63.0
-        version: 1.63.0
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
@@ -66,6 +35,139 @@ importers:
       wrangler:
         specifier: ^4.171.0
         version: 4.171.0(@cloudflare/workers-types@5.20261203.1)(@types/node@26.6.11)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)))
+
+  apps/cli:
+    dependencies:
+      '@th/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@th/print':
+        specifier: workspace:*
+        version: link:../../packages/print
+      '@th/scan':
+        specifier: workspace:*
+        version: link:../../packages/scan
+      jpeg-js:
+        specifier: ^0.4.4
+        version: 0.4.4
+    devDependencies:
+      '@th/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+      fast-png:
+        specifier: ^8.0.0
+        version: 8.0.0
+
+  apps/sheets:
+    dependencies:
+      '@anthropic-ai/sdk':
+        specifier: ^1.17.0
+        version: 1.17.0(zod@4.6.7)
+      '@fontsource/noto-sans':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/noto-sans-hebrew':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@th/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@th/print':
+        specifier: workspace:*
+        version: link:../../packages/print
+      '@th/scan':
+        specifier: workspace:*
+        version: link:../../packages/scan
+      '@th/server':
+        specifier: workspace:*
+        version: link:../../packages/server
+    devDependencies:
+      '@th/testing':
+        specifier: workspace:*
+        version: link:../../packages/testing
+
+  packages/core:
+    dependencies:
+      node-html-parser:
+        specifier: ^9.0.14
+        version: 9.0.14
+
+  packages/print:
+    dependencies:
+      '@fontsource/noto-sans':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/noto-sans-hebrew':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@hebcal/core':
+        specifier: ^6.17.1
+        version: 6.17.1
+      '@th/core':
+        specifier: workspace:*
+        version: link:../core
+      playwright:
+        specifier: 1.63.0
+        version: 1.63.0
+      qrcode:
+        specifier: ^1.5.4
+        version: 1.5.4
+    devDependencies:
+      '@types/qrcode':
+        specifier: ^1.5.6
+        version: 1.5.6
+      fast-png:
+        specifier: ^8.0.0
+        version: 8.0.0
+      jsqr:
+        specifier: ^1.4.0
+        version: 1.4.0
+
+  packages/scan:
+    dependencies:
+      '@anthropic-ai/sdk':
+        specifier: ^1.17.0
+        version: 1.17.0(zod@4.6.7)
+      '@th/core':
+        specifier: workspace:*
+        version: link:../core
+      fast-png:
+        specifier: ^8.0.0
+        version: 8.0.0
+      jpeg-js:
+        specifier: ^0.4.4
+        version: 0.4.4
+      jsqr:
+        specifier: ^1.4.0
+        version: 1.4.0
+      qrcode:
+        specifier: ^1.5.4
+        version: 1.5.4
+    devDependencies:
+      '@th/print':
+        specifier: workspace:*
+        version: link:../print
+      '@th/testing':
+        specifier: workspace:*
+        version: link:../testing
+      '@types/qrcode':
+        specifier: ^1.5.6
+        version: 1.5.6
+
+  packages/server:
+    dependencies:
+      '@th/core':
+        specifier: workspace:*
+        version: link:../core
+      better-auth:
+        specifier: 1.7.29
+        version: 1.7.29(@opentelemetry/api@1.10.0)(vitest@5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)))
+
+  packages/testing:
+    dependencies:
+      '@th/core':
+        specifier: workspace:*
+        version: link:../core
 
 packages:
 

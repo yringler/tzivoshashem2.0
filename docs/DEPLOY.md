@@ -1,7 +1,9 @@
 # Deploying the web app to Cloudflare
 
-The app is one Cloudflare Worker (`worker/src/index.ts`, config in `wrangler.toml`). It serves the web UI
-(`web/dist`, Workers static assets) and a JSON API. Anyone can sign up with a magic link.
+The app is one Cloudflare Worker (`apps/sheets/worker/src/index.ts`, config in `apps/sheets/wrangler.toml`). It
+serves the web UI (`apps/sheets/web/dist`, Workers static assets) and a JSON API. Anyone can sign up with a magic
+link. Run the `wrangler` commands below from `apps/sheets/` (that is where `wrangler.toml` is); the D1 migrations
+stay in the repository root's `migrations/` (`migrations_dir = "../../migrations"`).
 
 What runs where:
 
@@ -20,20 +22,22 @@ data) go in KV. Mission data, children and photos are **not** stored.
 
 ## Deploying with GitHub Actions (recommended)
 
-Pushes to `main` run `.github/workflows/deploy.yml`: install, type-check, tests, `wrangler deploy --dry-run`, then
-`wrangler d1 migrations apply DB --remote` and `wrangler deploy`. Generated secrets are created on the first
+Pushes to `main` run `.github/workflows/deploy.yml`: install, `pnpm typecheck`, `pnpm test`, `pnpm build`,
+`pnpm check` (`wrangler deploy --dry-run`), then, in `apps/sheets`, `wrangler d1 migrations apply DB --remote` and
+`wrangler deploy`. Generated secrets are created on the first
 deploy and never leave Cloudflare.
 
 ### One-time setup
 
-1. **Cloudflare resources** (from a computer with `pnpm install` done; `npx wrangler login` first):
+1. **Cloudflare resources** (from a computer with `pnpm install` done; `cd apps/sheets && pnpm exec wrangler login` first):
 
    ```sh
-   npx wrangler d1 create tzivoshashem          # → database_id
-   npx wrangler kv namespace create LAYOUTS     # → id
+   cd apps/sheets
+   pnpm exec wrangler d1 create tzivoshashem          # → database_id
+   pnpm exec wrangler kv namespace create LAYOUTS     # → id
    ```
 
-   Paste both ids into `wrangler.toml` (`[[d1_databases]] database_id` and `[[kv_namespaces]] id`). Also set
+   Paste both ids into `apps/sheets/wrangler.toml` (`[[d1_databases]] database_id` and `[[kv_namespaces]] id`). Also set
    these `[vars]` there:
 
    - `BETTER_AUTH_URL`: the app's public URL, e.g. `https://tzivoshashem-paper.<subdomain>.workers.dev` or your
@@ -42,7 +46,7 @@ deploy and never leave Cloudflare.
    - `TIMEZONE`: "today" for the rule that future days are never written.
    - `AI_DAILY_USER_LIMIT` and `AI_DAILY_GLOBAL_LIMIT`: see *Cost controls* below.
 
-   Commit `wrangler.toml`.
+   Commit `apps/sheets/wrangler.toml`.
 
 2. **Resend (email)**: create an account at resend.com, then **Domains → Add domain**. Add the DNS records
    it shows (SPF/DKIM, and optionally DMARC) at your DNS host, and wait until the domain shows *Verified*. Then go
@@ -73,32 +77,34 @@ Worker always encrypts with the highest version. An older row still decrypts wit
 re-encrypted with the newest key the next time it is used (the Worker logs
 `credentials: re-encrypted a row from key vN to vM`).
 
-To see which versions are still in use:
+To see which versions are still in use (from `apps/sheets/`):
 
 ```sh
-npx wrangler d1 execute DB --remote --command "SELECT key_version, count(*) AS users FROM th_credential GROUP BY key_version"
+pnpm exec wrangler d1 execute DB --remote --command "SELECT key_version, count(*) AS users FROM th_credential GROUP BY key_version"
 ```
 
-When an old version has 0 users, delete its secret: `npx wrangler secret delete CREDENTIALS_KEY_V1`. If you delete
+When an old version has 0 users, delete its secret: `pnpm exec wrangler secret delete CREDENTIALS_KEY_V1`. If you delete
 a key that rows still use, nothing crashes: those users are asked to enter their Tzivos Hashem password again.
 If a key may have leaked, rotate, then delete the old secret right away. Users whose rows still used it will
 reconnect, and no one can decrypt a stolen database dump without the deleted key.
 
-`BETTER_AUTH_SECRET` signs session cookies. To rotate it, `npx wrangler secret put BETTER_AUTH_SECRET` with a new
+`BETTER_AUTH_SECRET` signs session cookies. To rotate it, `pnpm exec wrangler secret put BETTER_AUTH_SECRET` with a new
 value (`openssl rand -base64 32`). Everyone is signed out.
 
 ## Deploying by hand (without Actions)
 
 ```sh
-npx wrangler d1 migrations apply DB --remote
-openssl rand -base64 32 | tr -d '\n' | npx wrangler secret put CREDENTIALS_KEY_V1   # once
-openssl rand -base64 32 | tr -d '\n' | npx wrangler secret put BETTER_AUTH_SECRET   # once
-npx wrangler secret put RESEND_API_KEY
-npx wrangler secret put ANTHROPIC_API_KEY
-pnpm worker:deploy        # = pnpm web:build && wrangler deploy
+cd apps/sheets
+pnpm exec wrangler d1 migrations apply DB --remote
+openssl rand -base64 32 | tr -d '\n' | pnpm exec wrangler secret put CREDENTIALS_KEY_V1   # once
+openssl rand -base64 32 | tr -d '\n' | pnpm exec wrangler secret put BETTER_AUTH_SECRET   # once
+pnpm exec wrangler secret put RESEND_API_KEY
+pnpm exec wrangler secret put ANTHROPIC_API_KEY
+pnpm run deploy           # = web/build.ts && wrangler deploy  (from the root: pnpm -F @th/sheets-app run deploy)
 ```
 
-`pnpm worker:check` builds the bundle without deploying (`wrangler deploy --dry-run --outdir dist/worker`).
+`pnpm check` (root) builds the bundle without deploying (`wrangler deploy --dry-run --outdir dist/worker` in
+`apps/sheets`). Note `pnpm deploy` without `run` is a pnpm built-in, not this script.
 
 New migrations: add `migrations/000N_*.sql` (never edit an applied one). `scripts/auth-schema.ts` prints the SQL
 Better Auth expects for this configuration. Re-run it after upgrading `better-auth`, and put any difference in a new
@@ -110,23 +116,23 @@ migration.
 |---|---|---|
 | AI calls per user per UTC day | 20 | var `AI_DAILY_USER_LIMIT` |
 | AI calls for the whole app per UTC day (kill switch; `0` turns AI off) | 300 | var `AI_DAILY_GLOBAL_LIMIT` |
-| AI calls per user per 10 minutes | 10 | `LIMITS.rate.ai` in `worker/src/app.ts` |
+| AI calls per user per 10 minutes | 10 | `LIMITS.rate.ai` in `apps/sheets/worker/src/app.ts` |
 | Crops per read-numbers call | 60 (≤ 64 KB and ≤ 600×300 px each) | `LIMITS` |
 | Official-sheet photo | ≤ 1.5 MB and ≤ 2000 px long side (the UI sends ≤ 1600 px) | `LIMITS` |
-| `max_tokens` | 1500 + 60 per crop (max 8000); 8000 for the official sheet | `scan/claude.ts` |
+| `max_tokens` | 1500 + 60 per crop (max 8000); 8000 for the official sheet | `packages/scan/src/claude.ts` |
 | Only accounts with a verified tzivoshashem.com login can use AI | | `/api/read-numbers`, `/api/scan-official` |
 
 At Haiku 5.5 prices ($0.10 / $0.50 per million input / output tokens) a call costs well under a cent even at
 its `max_tokens` ceiling. The global cap of 300 calls/day bounds the worst case at roughly $1–2 a day. Users who
 hit a cap see a clear message and can still type numbers in by hand. The model is `DEFAULT_MODEL` in
-`scan/claude.ts`; set the var `CLAUDE_MODEL` to override it.
+`packages/scan/src/claude.ts`; set the var `CLAUDE_MODEL` to override it.
 
 Other limits: magic-link emails 5/hour per address and 20/hour per IP, plus Better Auth's own per-IP limiter.
 Connect attempts: 10/hour per user. Saves: 30/hour per user. Site requests: 300/hour per user.
 
 ## Local development
 
-- **Real Worker runtime, local D1:** create `.dev.vars` (gitignored):
+- **Real Worker runtime, local D1:** create `apps/sheets/.dev.vars` (gitignored):
 
   ```sh
   BETTER_AUTH_URL=http://localhost:8787
@@ -135,9 +141,11 @@ Connect attempts: 10/hour per user. Saves: 30/hour per user. Site requests: 300/
   ANTHROPIC_API_KEY=<optional>
   ```
 
-  Then run `npx wrangler d1 migrations apply DB --local` and `pnpm worker:dev`. Leave `RESEND_API_KEY` out: on
+  Then, in `apps/sheets`, run `pnpm exec wrangler d1 migrations apply DB --local --persist-to ../../.wrangler/state`
+  and `pnpm dev` (from the root: `pnpm -F @th/sheets-app dev`; http://localhost:8787). The local D1 state lives in
+  the root `.wrangler/state`, so other apps on the same database can share it. Leave `RESEND_API_KEY` out: on
   localhost the magic link is printed in the wrangler console. This talks to the real tzivoshashem.com.
-- **No secrets, no network:** `pnpm web:build && npx tsx web/demo-server.ts`, then open http://localhost:8788.
+- **No secrets, no network:** `pnpm -F @th/sheets-app demo`, then open http://localhost:8788.
   This runs the real Worker code in Node with an in-memory D1 stand-in (node:sqlite plus the real migrations), a
   fake tzivoshashem.com built from the redacted samples, and a fake number reader. Sign in with any email. The
   link is printed in the terminal. Connect with the password `demo`.

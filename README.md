@@ -11,14 +11,19 @@ print (PDF/HTML, ArUco corners + QR) → kid marks it → phone photo → CV rea
   → diff against live week → parent reviews → additive writes → verify
 ```
 
+A pnpm workspace. Internal packages have no build step: their `exports` point straight at the `.ts` files
+(`@th/core/jdn`, `@th/scan/pipeline`, …), and tsc, vitest, tsx, esbuild and wrangler all read TypeScript directly.
+
 | Dir | What |
 |---|---|
-| `core/` | Unofficial site client, mission-page parser, JDN helpers, sync planner, shared print⇄scan contract (`layout.ts`). Portable: Node, Workers and the browser. |
-| `print/` | Mission week → sheet layout (mm) → HTML (and a PDF via Playwright in Node). |
-| `scan/` | Pure-TS CV: ArUco detection, homography, QR, box fill ratios. `claude.ts` reads digits and the official sheet. `toSheet`/`report` turn readings into a sheet and a review page. |
-| `cli/` | `th children \| week \| mark \| print \| scan \| scan-official`. |
-| `worker/`, `web/` | Cloudflare Worker (Better Auth magic-link accounts on D1, per-user encrypted site credentials, AI quotas) and the mobile web UI. Scanning runs in the phone's browser. |
-| `migrations/` | D1 schema (`wrangler d1 migrations apply DB`). |
+| `packages/core/` (`@th/core`) | Unofficial site client, mission-page parser, JDN helpers, sync planner, shared print⇄scan contract (`layout.ts`). Portable: Node, Workers and the browser. |
+| `packages/print/` (`@th/print`) | Mission week → sheet layout (mm) → HTML (and a PDF via Playwright in Node). |
+| `packages/scan/` (`@th/scan`) | Pure-TS CV: ArUco detection, homography, QR, box fill ratios. `claude.ts` reads digits and the official sheet. `toSheet`/`report` turn readings into a sheet and a review page. |
+| `packages/server/` (`@th/server`) | Worker code shared by the apps: Better Auth setup, credential encryption, D1 store, email, LRU. |
+| `packages/testing/` (`@th/testing`) | Test helpers only: FakeD1 (node:sqlite + the real migrations), a fake tzivoshashem.com, the samples. |
+| `apps/cli/` (`@th/cli`) | `th children \| week \| mark \| print \| scan \| scan-official`. |
+| `apps/sheets/` (`@th/sheets-app`) | The paper app: Cloudflare Worker `tzivoshashem-paper` (`worker/`, `wrangler.toml`; Better Auth magic-link accounts on D1, per-user encrypted site credentials, AI quotas) and the mobile web UI (`web/`). Scanning runs in the phone's browser. |
+| `migrations/` | D1 schema (`wrangler d1 migrations apply DB`, applied by the sheets app's deploy). |
 | `reference/` | The original reverse-engineering kit: docs and redacted samples. |
 | `docs/` | `DEPLOY.md` (Cloudflare) and `VERIFY_LIVE.md` (checking the open questions against your own account). |
 
@@ -30,14 +35,17 @@ cp .env.example .env            # TH_USER, TH_PASS, ANTHROPIC_API_KEY (CLI only;
 pnpm th children
 pnpm th print all -o out/       # or: pnpm th print all --sample -o out/  (no login)
 pnpm th scan photo.jpg          # dry run; add --yes to write, --allow-removals to un-check
-pnpm test && pnpm typecheck:all
+pnpm test                       # vitest over every package and app
+pnpm typecheck                  # tsc --noEmit in every package and app
+pnpm build                      # web UI → apps/sheets/web/dist
+pnpm check                      # wrangler deploy --dry-run
 ```
 
-Web UI without secrets: `pnpm web:build && npx tsx web/demo-server.ts`, then open http://localhost:8788. Sign in with
+Web UI without secrets: `pnpm -F @th/sheets-app demo`, then open http://localhost:8788. Sign in with
 any email (the magic link is printed in the terminal) and connect with the password `demo`.
 Real Worker locally (`wrangler dev`, local D1) and deploying (GitHub Actions or by hand): see `docs/DEPLOY.md`.
 
-Numbers and the official sheet are read by Claude Haiku 5.5 (`DEFAULT_MODEL` in `scan/claude.ts`, override with
+Numbers and the official sheet are read by Claude Haiku 5.5 (`DEFAULT_MODEL` in `packages/scan/src/claude.ts`, override with
 `CLAUDE_MODEL`). The web app caps AI calls per user and globally per day.
 
 ## Safety defaults
