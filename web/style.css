@@ -53,3 +53,12 @@ label.check{display:flex;gap:12px;align-items:flex-start;font-weight:400;backgro
 label.check input{width:28px;height:28px;flex:none;margin:0}
 .sticky{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:#fffffff0;box-shadow:0 -2px 12px #0002;z-index:6}
 .sticky .huge{max-width:720px;margin:0 auto}
+[hidden]{display:none!important}
+input.text{display:block;width:100%;margin-top:6px;font-size:18px;padding:12px;border:2px solid #c7d2fe;border-radius:12px;background:#fff;color:var(--ink)}
+input.text[readonly]{background:var(--brand2);color:var(--ink)}
+.center{text-align:center}
+.big-icon{font-size:56px;line-height:1;margin:8px 0}
+.privacy{background:#f0fdf4;color:#14532d;border-radius:12px;padding:12px 14px;margin-top:16px;font-size:15px}
+.danger-zone{border:2px solid #fecaca}
+.danger-btn{background:var(--bad);color:#fff}
+.foot{max-width:720px;margin:0 auto;padding:4px 20px 24px;color:var(--muted);font-size:13px;line-height:1.4}

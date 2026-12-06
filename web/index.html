@@ -12,13 +12,16 @@
 <body>
 <header class="top">
   <h1>⭐ Mission Sheets</h1>
-  <form method="post" action="/logout"><button class="link" type="submit">Sign out</button></form>
+  <button id="settings-btn" class="link" type="button" hidden>⚙️ Settings</button>
 </header>
-<nav class="tabs" role="tablist">
+<nav class="tabs" role="tablist" hidden>
   <button role="tab" data-tab="print">🖨️ Print</button>
   <button role="tab" data-tab="scan">📷 Scan</button>
   <button role="tab" data-tab="official">📄 Official sheet</button>
 </nav>
 <main id="main"><p class="muted">Loading…</p></main>
+<footer class="foot">
+  <p>An unofficial helper, not made by or affiliated with Tzivos Hashem. Your photos are read on your phone; only small crops of handwritten numbers (or, for the official-sheet option, the photo) are sent to the AI reader and not kept. We store your email and your encrypted Tzivos Hashem password — nothing about your children.</p>
+</footer>
 </body>
 </html>

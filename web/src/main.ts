@@ -1,5 +1,8 @@
 /**
- * Mission Sheets web UI (vanilla TS). Tabs: Print · Scan (custom sheet, CV in the browser) · Official sheet (AI fallback).
+ * Mission Sheets web UI (vanilla TS).
+ * Screens: sign in (magic link) → connect Tzivos Hashem (password only; username = sign-in email) → tabs.
+ * Tabs: Print · Scan (custom sheet, CV in the browser) · Official sheet (AI fallback). Settings: disconnect,
+ * delete account, sign out.
  * Flow for Scan: photo(s) → scanPage (browser) → non-blank number crops → /api/read-numbers → toScannedSheet
  * → /api/plan → review (fix cells, allow-removals) → /api/apply with the approved ops → result.
  */
@@ -10,12 +13,16 @@ import type { NumberReading } from '../../scan/claude.js';
 import { scanPage } from '../../scan/pipeline.js';
 import { bytesToBase64, encodeGrayPng } from '../../scan/png.js';
 import { cellId, numberCropsToRead, toScannedSheet, type CellOverride } from '../../scan/toSheet.js';
-import { api, ApiError, type ApplyResponse, type ChildSummary, type PlanResponse } from './api.js';
+import { api, ApiError, errorCode, setAuthProblemHandler, type ApplyResponse, type ChildSummary, type Me, type PlanResponse } from './api.js';
 import { clear, h, nextFrame } from './dom.js';
 import { fileToJpegBase64, fileToRgba, grayToDataUrl } from './image.js';
 
 const DAYS = ['Fri', 'Shabbos', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'];
 const main = document.getElementById('main') as HTMLElement;
+const tabsNav = document.querySelector('nav.tabs') as HTMLElement;
+const settingsBtn = document.getElementById('settings-btn') as HTMLButtonElement;
+
+let me: Me | null = null;
 
 let children: ChildSummary[] = [];
 let currentWeekJdn: Jdn = 0;
@@ -30,6 +37,10 @@ const childName = (id: number): string => {
   return c ? `${c.first} ${c.last}`.trim() : `Child ${id}`;
 };
 const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+const isQuota = (e: unknown): boolean => e instanceof ApiError && e.status === 429;
+/** Signed out / site not connected: the API layer already switched to the sign-in or connect screen. */
+const isAuthProblem = (e: unknown): boolean =>
+  e instanceof ApiError && (e.status === 401 || errorCode(e) === 'not_connected' || errorCode(e) === 'reconnect');
 
 function banner(kind: 'error' | 'info' | 'ok' | 'warn', text: string): HTMLElement {
   return h('div', { class: `banner ${kind}`, role: kind === 'error' ? 'alert' : 'status' }, text);
@@ -63,6 +74,7 @@ function childSelect(name: string, withAll: boolean): HTMLSelectElement {
 type Tab = 'print' | 'scan' | 'official';
 
 function selectTab(tab: Tab): void {
+  tabsNav.hidden = false;
   for (const b of document.querySelectorAll<HTMLButtonElement>('nav.tabs button')) {
     b.setAttribute('aria-selected', String(b.dataset['tab'] === tab));
   }
@@ -160,7 +172,7 @@ async function replan(): Promise<void> {
     if (seq !== r.seq || review !== r) return;
     r.plan = p;
   } catch (e) {
-    if (seq !== r.seq) return;
+    if (seq !== r.seq || isAuthProblem(e)) return;
     r.plan = null;
     r.planError = errText(e);
   }
@@ -274,6 +286,7 @@ async function submitReview(): Promise<void> {
   try {
     res = await api.apply(r.buildSheet(), r.allowRemovals, ops);
   } catch (e) {
+    if (isAuthProblem(e)) return;
     if (e instanceof ApiError && e.status === 409) {
       r.plan = null;
       renderReview();
@@ -368,7 +381,8 @@ async function runScan(files: File[]): Promise<void> {
       try {
         numbers = (await api.readNumbers(crops, layout.missions.map((m) => ({ missionKey: m.key, name: m.name })))).readings;
       } catch (e) {
-        warnings.push(`Couldn’t read the numbers automatically (${errText(e)}). Please type them in below.`);
+        if (isAuthProblem(e)) return;
+        warnings.push(isQuota(e) ? `${errText(e)} Please type them in below.` : `Couldn’t read the numbers automatically (${errText(e)}). Please type them in below.`);
       }
     }
 
@@ -394,6 +408,7 @@ async function runScan(files: File[]): Promise<void> {
     renderReview();
     void replan();
   } catch (e) {
+    if (isAuthProblem(e)) return;
     showScan();
     main.prepend(banner('error', errText(e)));
   }
@@ -444,7 +459,8 @@ function showOfficial(): void {
 async function runOfficial(file: File, childId: number, week: Jdn): Promise<void> {
   busy('Reading the sheet… (this can take up to a minute)');
   try {
-    const image = await fileToJpegBase64(file);
+    // ≤ 1600 px: the server refuses > 2000 px / 1.5 MB (the model downsizes larger images anyway).
+    const image = await fileToJpegBase64(file, 1600, 0.82);
     const res = await api.scanOfficial({ childId, week, mediaType: 'image/jpeg', image, allowRemovals: true });
     const missions = new Map(res.missions.map((m) => [m.key, { section: m.section, name: m.name }]));
     const rows: Row[] = [];
@@ -486,9 +502,173 @@ async function runOfficial(file: File, childId: number, week: Jdn): Promise<void
     renderReview();
     void replan();
   } catch (e) {
+    if (isAuthProblem(e)) return;
     showOfficial();
     main.prepend(banner('error', errText(e)));
   }
+}
+
+// ───────────────────────── Sign in / connect / settings ─────────────────────────
+
+const PRIVACY = 'Your Tzivos Hashem password is encrypted before it is stored and is only used to sign in to tzivoshashem.com when you print or sync. You can remove it at any time in Settings → Disconnect.';
+
+function chrome(signedIn: boolean, connected: boolean): void {
+  settingsBtn.hidden = !signedIn;
+  tabsNav.hidden = !connected;
+  if (!connected) for (const b of document.querySelectorAll<HTMLButtonElement>('nav.tabs button')) b.setAttribute('aria-selected', 'false');
+}
+
+function showSignIn(message?: { kind: 'error' | 'info'; text: string }): void {
+  me = null;
+  review = null;
+  chrome(false, false);
+  const email = h('input', { type: 'email', name: 'email', class: 'text', autocomplete: 'email', inputmode: 'email', required: true, placeholder: 'you@example.com', id: 'email' });
+  const form = h('form', { class: 'card', novalidate: true },
+    h('h2', null, 'Sign in'),
+    h('p', null, 'Use the email address you use as your username on tzivoshashem.com. We’ll email you a sign-in link — no password needed.'),
+    message ? banner(message.kind, message.text) : null,
+    h('label', { for: 'email' }, 'Email address', email),
+    h('button', { class: 'primary huge', type: 'submit' }, '✉️ Email me a sign-in link'),
+  );
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const addr = email.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr)) {
+      showSignIn({ kind: 'error', text: 'Please enter a valid email address.' });
+      return;
+    }
+    void (async () => {
+      busy('Sending…');
+      try {
+        await api.requestLink(addr);
+        showCheckInbox(addr);
+      } catch (e) {
+        showSignIn({ kind: 'error', text: errText(e) });
+      }
+    })();
+  });
+  clear(main, form, aboutCard());
+  email.focus();
+}
+
+function showCheckInbox(addr: string): void {
+  clear(main,
+    h('section', { class: 'card center' },
+      h('div', { class: 'big-icon', 'aria-hidden': 'true' }, '📬'),
+      h('h2', null, 'Check your inbox'),
+      h('p', null, 'We sent a sign-in link to ', h('b', null, addr), '.'),
+      h('p', { class: 'muted' }, 'Open it on this phone. The link works once and expires in 10 minutes. Nothing there? Check spam, or try again.'),
+      h('button', { class: 'secondary huge', type: 'button', onclick: () => showSignIn() }, 'Use a different email'),
+    ),
+  );
+}
+
+function aboutCard(): HTMLElement {
+  return h('section', { class: 'card' },
+    h('h3', null, 'What is this?'),
+    h('p', null, 'Print your children’s weekly Tzivos Hashem missions as a paper sheet. After the week, take a photo — the app reads the boxes and updates tzivoshashem.com for you, after you check it.'),
+  );
+}
+
+function showConnect(reason?: string): void {
+  if (!me) return showSignIn();
+  const account = me;
+  review = null;
+  chrome(true, false);
+  const pw = h('input', { type: 'password', name: 'password', class: 'text', autocomplete: 'current-password', required: true, id: 'th-pw' });
+  const form = h('form', { class: 'card' },
+    h('h2', null, 'Connect Tzivos Hashem'),
+    reason ? banner('warn', reason) : null,
+    h('p', null, 'To print sheets and save marks, this app signs in to tzivoshashem.com for you.'),
+    h('label', null, 'Tzivos Hashem username', h('input', { type: 'email', class: 'text', value: account.email, readonly: true, autocomplete: 'username', 'aria-readonly': 'true' })),
+    h('p', { class: 'muted' }, 'Your username there must be this email address. To use another one, sign out and sign in with that email.'),
+    h('label', { for: 'th-pw' }, 'Tzivos Hashem password', pw),
+    h('button', { class: 'primary huge', type: 'submit' }, '🔗 Connect'),
+    h('div', { class: 'privacy' }, h('b', null, '🔒 Privacy: '), PRIVACY, ' Nothing about your children is stored by this app.'),
+  );
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    if (!pw.value) return;
+    const password = pw.value;
+    pw.value = '';
+    void (async () => {
+      busy('Checking with tzivoshashem.com…');
+      try {
+        await api.connect(password);
+        account.connected = true;
+        await enterApp();
+      } catch (e) {
+        showConnect(errText(e));
+      }
+    })();
+  });
+  clear(main, form);
+}
+
+function showSettings(): void {
+  if (!me) return showSignIn();
+  const account = me;
+  for (const b of document.querySelectorAll<HTMLButtonElement>('nav.tabs button')) b.setAttribute('aria-selected', 'false');
+  const confirmBox = h('input', { type: 'text', class: 'text', autocomplete: 'off', placeholder: 'DELETE', 'aria-label': 'Type DELETE to confirm', id: 'del-confirm' });
+  const run = (label: string, fn: () => Promise<void>) => () =>
+    void (async () => {
+      busy(label);
+      try {
+        await fn();
+      } catch (e) {
+        showSettings();
+        main.prepend(banner('error', errText(e)));
+      }
+    })();
+  clear(main,
+    h('section', { class: 'card' },
+      h('h2', null, 'Settings'),
+      h('p', null, 'Signed in as ', h('b', null, account.email)),
+      h('p', { class: 'muted' }, `AI reads today: ${account.ai.usedToday} of ${account.ai.dailyLimit}.`),
+      h('button', { class: 'secondary huge', type: 'button', onclick: run('Signing out…', async () => { await api.signOut(); showSignIn({ kind: 'info', text: 'You are signed out.' }); }) }, 'Sign out'),
+    ),
+    h('section', { class: 'card' },
+      h('h2', null, 'Tzivos Hashem'),
+      account.connected
+        ? h('div', null,
+            h('p', null, '✅ Connected as ', h('b', null, account.email), '.'),
+            h('p', { class: 'muted' }, PRIVACY),
+            h('button', { class: 'secondary huge', type: 'button', onclick: run('Disconnecting…', async () => { await api.disconnect(); account.connected = false; showConnect('Disconnected. Your saved password was deleted.'); }) }, 'Disconnect Tzivos Hashem'),
+            h('p', { class: 'muted' }, 'Disconnecting deletes your saved password. Your account stays.'))
+        : h('div', null, h('p', null, 'Not connected.'), h('button', { class: 'primary huge', type: 'button', onclick: () => showConnect() }, '🔗 Connect')),
+    ),
+    h('section', { class: 'card danger-zone' },
+      h('h2', null, 'Delete my account'),
+      h('p', null, 'Deletes your account, your saved Tzivos Hashem password and your usage counters from this app. Nothing changes on tzivoshashem.com.'),
+      h('label', { for: 'del-confirm' }, 'Type DELETE to confirm', confirmBox),
+      h('button', {
+        class: 'danger-btn huge', type: 'button',
+        onclick: () => {
+          if (confirmBox.value.trim() !== 'DELETE') {
+            confirmBox.focus();
+            return;
+          }
+          run('Deleting…', async () => { await api.deleteAccount(); showSignIn({ kind: 'info', text: 'Your account was deleted.' }); })();
+        },
+      }, 'Delete my account'),
+    ),
+    account.connected ? h('button', { class: 'secondary huge', type: 'button', onclick: () => selectTab('print') }, '← Back') : null,
+  );
+}
+
+async function enterApp(): Promise<void> {
+  chrome(true, true);
+  busy('Loading your children…');
+  try {
+    const res = await api.children();
+    children = res.children;
+    currentWeekJdn = res.currentWeekJdn;
+  } catch (e) {
+    if (isAuthProblem(e)) return;
+    clear(main, banner('error', `Couldn’t load your children: ${errText(e)}`), h('button', { class: 'secondary huge', type: 'button', onclick: () => void enterApp() }, 'Try again'));
+    return;
+  }
+  selectTab(location.hash === '#scan' ? 'scan' : location.hash === '#official' ? 'official' : 'print');
 }
 
 // ───────────────────────── boot ─────────────────────────
@@ -497,15 +677,27 @@ async function boot(): Promise<void> {
   for (const b of document.querySelectorAll<HTMLButtonElement>('nav.tabs button')) {
     b.addEventListener('click', () => selectTab((b.dataset['tab'] ?? 'print') as Tab));
   }
+  settingsBtn.addEventListener('click', () => showSettings());
+  setAuthProblemHandler((e) => {
+    if (e.status === 401) showSignIn({ kind: 'info', text: 'Please sign in again.' });
+    else {
+      if (me) me.connected = false;
+      showConnect(e.message);
+    }
+  });
+  const params = new URLSearchParams(location.search);
+  const failed = params.get('signin') === 'failed' || params.has('error');
+  if (params.toString()) history.replaceState(null, '', location.pathname + location.hash);
   try {
-    const res = await api.children();
-    children = res.children;
-    currentWeekJdn = res.currentWeekJdn;
+    me = await api.me();
   } catch (e) {
-    clear(main, banner('error', `Couldn’t load your children: ${errText(e)}`));
+    if (e instanceof ApiError && e.status === 401) {
+      showSignIn(failed ? { kind: 'error', text: 'That sign-in link didn’t work (it may have expired or been used already). Request a new one.' } : undefined);
+    } else clear(main, banner('error', `Couldn’t reach the app: ${errText(e)}`));
     return;
   }
-  selectTab(location.hash === '#scan' ? 'scan' : location.hash === '#official' ? 'official' : 'print');
+  if (!me.connected) showConnect();
+  else await enterApp();
 }
 
 void boot();

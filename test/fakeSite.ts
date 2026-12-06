@@ -15,6 +15,8 @@ export interface FakeAccount {
 export interface FakeSiteOptions {
   accounts: Record<string, FakeAccount>;
   missionHtml: string;
+  /** Used for any username not in `accounts` (demo: every email works with this account's password). */
+  anyUsername?: FakeAccount;
 }
 
 export interface FakeSite {
@@ -51,7 +53,7 @@ export function createFakeSite(opts: FakeSiteOptions): FakeSite {
     if (url.pathname === '/mobile/reg/ajax/auth.php') {
       const form = new URLSearchParams(typeof init?.body === 'string' ? init.body : '');
       const username = form.get('username') ?? '';
-      const acct = opts.accounts[username];
+      const acct = opts.accounts[username] ?? opts.anyUsername;
       const ok = !!acct && acct.password === form.get('password');
       logins.push({ username, ok });
       if (!ok) return new Response('0'); // the real failure body is unknown; anything that isn't a key = failure
@@ -60,7 +62,7 @@ export function createFakeSite(opts: FakeSiteOptions): FakeSite {
       return new Response(btoa(`${acct.familyId}:${'ab'.repeat(32)}`), { headers: { 'Set-Cookie': `PHPSESSID=${id}; path=/` } });
     }
     if (!who) return new Response('<html>login</html>');
-    const acct = opts.accounts[who];
+    const acct = opts.accounts[who] ?? opts.anyUsername;
     if (!acct) return new Response('<html>login</html>');
     if (url.pathname === '/mobile/reg/ajax/getChildren.php') return new Response(JSON.stringify(acct.children));
     if (url.pathname === '/mobile/getMissionPage.php') return new Response(opts.missionHtml);
