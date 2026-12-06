@@ -110,6 +110,9 @@ describe('planSync — skips', () => {
     expect(during.ops.map((o) => o.op)).toEqual(['addWeekly']);
     const inRange = await plan(w, [{ missionKey: '11:3', value: 4 }]);
     expect(inRange.ops.map((o) => o.op)).toEqual(['setNumber']);
+    // Synced after the holiday ended: still written, because the range overlaps the sheet's week.
+    const late = await plan(w, [{ missionKey: '10:4', checked: true }], { todayJdn: 2461400 });
+    expect(late.ops.map((o) => o.op)).toEqual(['addWeekly']);
   });
 
   test('confidence below minConfidence is skipped; missing confidence counts as 1', async () => {

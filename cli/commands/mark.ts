@@ -1,4 +1,4 @@
-import { fetchWeek } from '../../core/sync.js';
+import { fetchWeek, isRangeActive } from '../../core/sync.js';
 import type { Jdn, MissionWeek, WriteOp } from '../../core/types.js';
 import type { TzivosHashemClient } from '../../core/client.js';
 import {
@@ -52,7 +52,7 @@ export function targetState(week: MissionWeek, req: MarkRequest, today: Jdn): { 
   }
 
   if (req.day !== undefined) return { error: `${label} is a weekly mission: drop --day` };
-  if (m.activeRange && (today < m.activeRange.start || today > m.activeRange.end)) {
+  if (m.activeRange && !isRangeActive(m.activeRange, week.weekStartJdn, today)) {
     return { error: `${label} is only active ${isoDate(m.activeRange.start)}..${isoDate(m.activeRange.end)}` };
   }
   if (m.kind === 'weeklyCheckbox') {

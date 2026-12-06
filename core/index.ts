@@ -4,5 +4,5 @@ export * from './layout.js';
 export { TzivosHashemClient, AuthError, WriteError, redact } from './client.js';
 export type { ClientOptions } from './client.js';
 export { parseMissionPage, layoutHash } from './parseMissionPage.js';
-export { planSync, applyPlan, syncSheet, fetchWeek, WeekMismatchError } from './sync.js';
+export { isRangeActive, planSync, applyPlan, syncSheet, fetchWeek, WeekMismatchError } from './sync.js';
 export type { PlanOptions } from './sync.js';
