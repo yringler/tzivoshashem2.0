@@ -11,7 +11,12 @@
   "scripts": {
     "th": "tsx cli/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck:all": "tsc --noEmit && tsc --noEmit -p worker/tsconfig.json && tsc --noEmit -p web/tsconfig.json",
+    "web:build": "tsx web/build.ts",
+    "worker:dev": "tsx web/build.ts && wrangler dev",
+    "worker:check": "tsx web/build.ts && wrangler deploy --dry-run --outdir dist/worker",
+    "worker:deploy": "tsx web/build.ts && wrangler deploy"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",

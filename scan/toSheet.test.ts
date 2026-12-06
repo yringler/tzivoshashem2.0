@@ -5,12 +5,14 @@ import { renderReviewHtml } from './report.js';
 import { planSync } from '../core/sync.js';
 import { layoutHash } from '../core/parseMissionPage.js';
 import type { CellReading, GrayImage, ScanPageResult, SheetLayout } from '../core/layout.js';
+
+type NoCrop<T> = T extends unknown ? Omit<T, 'crop'> : never;
 import type { MissionWeek } from '../core/types.js';
 
 const crop: GrayImage = { width: 2, height: 2, data: new Uint8Array([0, 255, 255, 0]) };
 const layout = { v: 1, layoutHash: 'h', page: { w: 215.9, h: 279.4 }, pages: 1, qrRect: { x: 0, y: 0, w: 1, h: 1 }, cells: [], missions: [] } as SheetLayout;
 
-function page(readings: Omit<CellReading, 'crop'>[], qr: Partial<ScanPageResult['qr']> = {}): ScanPageResult {
+function page(readings: NoCrop<CellReading>[], qr: Partial<ScanPageResult['qr']> = {}): ScanPageResult {
   return {
     qr: { v: 1, c: 10001, w: 2461379, h: 'h', ...qr },
     layout,
@@ -21,7 +23,7 @@ function page(readings: Omit<CellReading, 'crop'>[], qr: Partial<ScanPageResult[
   };
 }
 
-const readings: Omit<CellReading, 'crop'>[] = [
+const readings: NoCrop<CellReading>[] = [
   { kind: 'checkbox', missionKey: '0:0', dayIndex: 0, fillRatio: 0.4, decision: 'checked' },
   { kind: 'checkbox', missionKey: '0:0', dayIndex: 1, fillRatio: 0.01, decision: 'empty' },
   { kind: 'checkbox', missionKey: '0:0', dayIndex: 2, fillRatio: 0.1, decision: 'review' },

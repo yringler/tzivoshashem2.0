@@ -63,7 +63,7 @@ const CHILDREN_TTL_MS = 5 * 60 * 1000;
 const BASE_HEADERS: Record<string, string> = {
   'Cache-Control': 'no-store',
   'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'no-referrer',
+  'Referrer-Policy': 'same-origin', // 'no-referrer' would make browsers send `Origin: null` on our own form POSTs
   'X-Frame-Options': 'DENY',
 };
 const APP_CSP =
@@ -383,7 +383,8 @@ export function createApp(deps: Deps = defaultDeps): { fetch(req: Request, env: 
         // CSRF belt-and-braces on top of SameSite=Strict: cross-origin POSTs are refused.
         if (req.method === 'POST') {
           const origin = req.headers.get('Origin');
-          if (origin !== null && origin !== url.origin) return json({ error: 'Cross-origin request refused' }, 403);
+          const fetchSite = req.headers.get('Sec-Fetch-Site');
+          if ((origin !== null && origin !== url.origin) || fetchSite === 'cross-site') return json({ error: 'Cross-origin request refused' }, 403);
         }
         if (url.pathname === '/login') {
           if (req.method === 'POST') return await handleLogin(req, env);
