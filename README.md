@@ -19,7 +19,7 @@ A pnpm workspace. Internal packages have no build step: their `exports` point st
 | `packages/core/` (`@th/core`) | Unofficial site client, mission-page parser, JDN helpers, sync planner, shared print⇄scan contract (`layout.ts`). Portable: Node, Workers and the browser. |
 | `packages/print/` (`@th/print`) | Mission week → sheet layout (mm) → HTML (and a PDF via Playwright in Node). |
 | `packages/scan/` (`@th/scan`) | Pure-TS CV: ArUco detection, homography, QR, box fill ratios. `claude.ts` reads digits and the official sheet. `toSheet`/`report` turn readings into a sheet and a review page. |
-| `packages/server/` (`@th/server`) | Worker code shared by the apps: Better Auth setup, credential encryption, D1 store, email, LRU. |
+| `packages/server/` (`@th/server`) | Worker code shared by the apps: Better Auth setup, credential encryption, D1 store, email, HTTP helpers and errors, per-user tzivoshashem.com sessions (`site.ts`), validators, "today". |
 | `packages/testing/` (`@th/testing`) | Test helpers only: FakeD1 (node:sqlite + the real migrations), a fake tzivoshashem.com, the samples. |
 | `apps/cli/` (`@th/cli`) | `th children \| week \| mark \| print \| scan \| scan-official`. |
 | `apps/sheets/` (`@th/sheets-app`) | The paper app: Cloudflare Worker `tzivoshashem-paper` (`worker/`, `wrangler.toml`; Better Auth magic-link accounts on D1, per-user encrypted site credentials, AI quotas) and the mobile web UI (`web/`). Scanning runs in the phone's browser. |

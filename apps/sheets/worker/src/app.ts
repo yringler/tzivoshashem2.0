@@ -3,32 +3,35 @@
  * credentials, JSON API, printable sheets and the static UI (web/dist).
  *
  * Every /api (except the allow-listed /api/auth endpoints) and /print route needs a session. Site access uses
- * the signed-in user's own credentials only: a per-user TzivosHashemClient cached per isolate (bounded LRU +
- * TTL, keyed by user id, invalidated when the stored credential changes or disappears).
+ * the signed-in user's own credentials only (per-user sessions: @th/server/site).
  * Everything is `Cache-Control: no-store`. Never logs secrets, cookies, passwords or raw mission HTML.
  */
 import Anthropic from '@anthropic-ai/sdk';
-import { AuthError, TzivosHashemClient, redact } from '@th/core/client';
+import { TzivosHashemClient } from '@th/core/client';
 import { jdnFromYmd, weekStartFriday } from '@th/core/jdn';
 import type { SheetLayout } from '@th/core/layout';
-import { layoutHash, parseMissionPage } from '@th/core/parseMissionPage';
+import { layoutHash } from '@th/core/parseMissionPage';
 import { applyPlan, planSync } from '@th/core/sync';
-import type { ChildId, GetChildrenResponse, Jdn, MissionWeek, ScannedSheet } from '@th/core/types';
+import type { Jdn, MissionWeek, ScannedSheet } from '@th/core/types';
 import { buildLayout } from '@th/print/layout';
 import { renderSheetsHtml } from '@th/print/html';
 import { ClaudeReadError, DEFAULT_MODEL, readNumbers, readOfficialSheet } from '@th/scan/claude';
 import { base64ToBytes } from '@th/scan/png';
-import { AUTH_ROUTES, authBaseUrl, ConfigError, createAuth, emailSenderFor, sessionUser, type AuthEnv, type SessionUser } from '@th/server/auth';
-import { CredentialKeyError, DecryptError, loadKeyRing, openPassword, sealPassword } from '@th/server/crypto';
-import { EmailError, type EmailSender } from '@th/server/email';
-import { imageInfo } from './imageInfo.js';
-import { TtlLru } from '@th/server/lru';
+import { AUTH_ROUTES, authBaseUrl, createAuth, emailSenderFor, sessionUser, type SessionUser } from '@th/server/auth';
+import type { EmailSender } from '@th/server/email';
+import type { SharedEnv } from '@th/server/env';
+import { BASE_HEADERS, baseErrorResponse, html, HttpError, json, originGuard, readJson, withHeaders } from '@th/server/http';
 import { confirmPage } from '@th/server/pages';
+import { createSiteSessions, NOT_CONNECTED } from '@th/server/site';
 import * as store from '@th/server/store';
+import { todayJdnIn } from '@th/server/today';
+import { imageInfo } from './imageInfo.js';
 import * as v from './validate.js';
 
-export interface Env extends AuthEnv {
-  DB: D1Database;
+export type { ChildSummary } from '@th/server/children';
+export { todayJdnIn };
+
+export interface Env extends SharedEnv {
   LAYOUTS: KVNamespace;
   ASSETS: Fetcher;
   ANTHROPIC_API_KEY?: string;
@@ -38,10 +41,6 @@ export interface Env extends AuthEnv {
   AI_DAILY_USER_LIMIT?: string;
   /** AI calls for the whole app per UTC day — the cost kill switch. 0 disables AI. */
   AI_DAILY_GLOBAL_LIMIT?: string;
-  /** IANA zone used for "today" (future days are never written). Default America/New_York. */
-  TIMEZONE?: string;
-  /** Credential keys: CREDENTIALS_KEY_V1, CREDENTIALS_KEY_V2, … (see crypto.ts). */
-  [credentialKey: `CREDENTIALS_KEY_V${number}`]: string | undefined;
 }
 
 export interface Deps {
@@ -85,77 +84,8 @@ export const LIMITS = {
   },
 } as const;
 
-class HttpError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-    readonly extra: Record<string, unknown> = {},
-    readonly headers: Record<string, string> = {},
-  ) {
-    super(message);
-  }
-}
-
-const CHILDREN_TTL_MS = 5 * 60 * 1000;
-const SITE_CACHE_MAX = 200;
-const SITE_CACHE_TTL_MS = 20 * 60 * 1000;
-
-const BASE_HEADERS: Record<string, string> = {
-  'Cache-Control': 'no-store',
-  'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'same-origin',
-  'X-Frame-Options': 'DENY',
-  'Permissions-Policy': 'camera=(self), microphone=(), geolocation=()',
-  'Strict-Transport-Security': 'max-age=31536000',
-};
 export const APP_CSP =
   "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
-const PAGE_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
-
-function withHeaders(res: Response, extra: Record<string, string> = {}): Response {
-  const out = new Response(res.body, res);
-  for (const [k, val] of Object.entries({ ...BASE_HEADERS, ...extra })) out.headers.set(k, val);
-  return out;
-}
-
-const json = (data: unknown, status = 200, headers: Record<string, string> = {}): Response =>
-  new Response(JSON.stringify(data), { status, headers: { ...BASE_HEADERS, 'Content-Type': 'application/json; charset=utf-8', ...headers } });
-
-const html = (body: string, status = 200, headers: Record<string, string> = {}): Response =>
-  new Response(body, { status, headers: { ...BASE_HEADERS, 'Content-Security-Policy': PAGE_CSP, 'Content-Type': 'text/html; charset=utf-8', ...headers } });
-
-export interface ChildSummary {
-  id: ChildId;
-  first: string;
-  last: string;
-  firstHe: string;
-  lastHe: string;
-  grade: string;
-  rank: string;
-}
-
-function summarizeChildren(res: GetChildrenResponse): ChildSummary[] {
-  return Object.values(res.children)
-    .map((c) => ({
-      id: Number(c.user_id),
-      first: String(c.first ?? ''),
-      last: String(c.last ?? ''),
-      firstHe: String(c.first_he ?? ''),
-      lastHe: String(c.last_he ?? ''),
-      grade: String(c.grade ?? ''),
-      rank: String(c.rank ?? ''),
-    }))
-    .filter((c) => Number.isInteger(c.id) && c.id > 0)
-    .sort((a, b) => a.id - b.id);
-}
-
-/** "today" as a JDN in the family's time zone. */
-export function todayJdnIn(tz: string, now: Date): Jdn {
-  const s = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-  if (!m) throw new Error('date formatting failed');
-  return jdnFromYmd(Number(m[1]), Number(m[2]), Number(m[3]));
-}
 
 /** `?week=` → a JDN inside the target week (JDN or yyyy-mm-dd); null/'' → undefined (current week). */
 export function parseWeekParam(s: string | null): Jdn | undefined {
@@ -178,22 +108,9 @@ export const aiLimits = (env: Env): store.QuotaLimits => ({
   global: intVar(env.AI_DAILY_GLOBAL_LIMIT, LIMITS.aiGlobalPerDay),
 });
 
-const NOT_CONNECTED = 'Connect your Tzivos Hashem account first.';
-
-/** Per-user site session (never shared between users). */
-interface UserSite {
-  client: TzivosHashemClient;
-  /** th_credential.updated_at the session was created from. */
-  stamp: number;
-  children: { at: number; list: ChildSummary[] } | null;
-}
-
-/** "Login failed (HTTP 200)" = the site answered but did not accept the credentials. Anything else = unreachable/blocked. */
-const isRejection = (e: unknown): boolean => e instanceof AuthError && /\(HTTP 2\d\d\)/.test(e.message);
-
 export function createApp(deps: Deps = defaultDeps): { fetch(req: Request, env: Env): Promise<Response> } {
-  const sites = new TtlLru<string, UserSite>(SITE_CACHE_MAX, SITE_CACHE_TTL_MS);
-  const loggingIn = new Map<string, Promise<UserSite>>();
+  const sessions = createSiteSessions(deps);
+  const { siteFor, familyChildren, ownChild, fetchWeek } = sessions;
   const nowMs = (): number => deps.now().getTime();
 
   async function limit(env: Env, bucket: keyof typeof LIMITS.rate, id: string, what: string): Promise<void> {
@@ -204,110 +121,7 @@ export function createApp(deps: Deps = defaultDeps): { fetch(req: Request, env: 
     }
   }
 
-  // ───────────── per-user site sessions ─────────────
-
-  async function loginSite(env: Env, user: SessionUser): Promise<UserSite> {
-    const row = await store.getCredential(env.DB, user.id);
-    if (!row) throw new HttpError(409, NOT_CONNECTED, { code: 'not_connected' });
-    const ring = await loadKeyRing(env);
-    let password: string;
-    try {
-      const opened = await openPassword(ring, user.id, row);
-      password = opened.password;
-      if (opened.stale) {
-        await store.resealCredential(env.DB, user.id, await sealPassword(ring, user.id, password), row.updatedAt);
-        deps.log(`credentials: re-encrypted a row from key v${row.keyVersion} to v${ring.current.version}`);
-      }
-    } catch (e) {
-      if (!(e instanceof DecryptError)) throw e;
-      deps.log(`credentials: cannot decrypt a row with key v${row.keyVersion} (${e.message})`);
-      throw new HttpError(409, 'Please enter your Tzivos Hashem password again.', { code: 'reconnect' });
-    }
-    const client = deps.newClient();
-    try {
-      await client.login(user.email, password);
-    } catch (e) {
-      if (isRejection(e)) {
-        throw new HttpError(409, 'tzivoshashem.com no longer accepts your saved password. Please enter it again.', { code: 'reconnect' });
-      }
-      throw siteError(e);
-    }
-    const site: UserSite = { client, stamp: row.updatedAt, children: null };
-    sites.set(user.id, site, nowMs());
-    return site;
-  }
-
-  async function siteFor(env: Env, user: SessionUser): Promise<UserSite> {
-    // One cheap read per request: a disconnect/reconnect in any isolate invalidates this isolate's cache.
-    const stamp = await store.credentialStamp(env.DB, user.id);
-    if (stamp === null) {
-      sites.delete(user.id);
-      throw new HttpError(409, NOT_CONNECTED, { code: 'not_connected' });
-    }
-    const cached = sites.get(user.id, nowMs());
-    if (cached && cached.stamp === stamp) return cached;
-    sites.delete(user.id);
-    let p = loggingIn.get(user.id);
-    if (!p) {
-      p = loginSite(env, user).finally(() => loggingIn.delete(user.id));
-      loggingIn.set(user.id, p);
-    }
-    return p;
-  }
-
-  /** Runs `fn` with the user's site session; on AuthError logs in afresh once. */
-  async function withSite<T>(env: Env, user: SessionUser, fn: (c: TzivosHashemClient) => Promise<T>): Promise<T> {
-    const s = await siteFor(env, user);
-    try {
-      return await fn(s.client);
-    } catch (e) {
-      if (!(e instanceof AuthError)) throw e;
-      sites.delete(user.id);
-      const again = await siteFor(env, user);
-      try {
-        return await fn(again.client);
-      } catch (e2) {
-        if (e2 instanceof AuthError) sites.delete(user.id);
-        throw siteError(e2);
-      }
-    }
-  }
-
-  async function familyChildren(env: Env, user: SessionUser): Promise<ChildSummary[]> {
-    const s = await siteFor(env, user);
-    if (s.children && nowMs() - s.children.at < CHILDREN_TTL_MS) return s.children.list;
-    const list = summarizeChildren(await withSite(env, user, (c) => c.getChildren()));
-    const cur = sites.get(user.id, nowMs());
-    if (cur) cur.children = { at: nowMs(), list };
-    return list;
-  }
-
-  /** Only ever touch this user's own children (the site does not obviously enforce it). */
-  async function ownChild(env: Env, user: SessionUser, id: ChildId): Promise<ChildSummary> {
-    const kid = (await familyChildren(env, user)).find((c) => c.id === id);
-    if (!kid) throw new HttpError(404, 'Not one of your children');
-    return kid;
-  }
-
-  async function fetchWeek(env: Env, user: SessionUser, childId: ChildId, weekJdn: Jdn | undefined): Promise<MissionWeek> {
-    const pageHtml = await withSite(env, user, (c) => c.getMissionPageHtml(childId, weekJdn));
-    return parseMissionPage(pageHtml, childId);
-  }
-
   const today = (env: Env): Jdn => todayJdnIn(env.TIMEZONE || 'America/New_York', deps.now());
-
-  async function readJson(req: Request, maxBytes: number): Promise<Record<string, unknown>> {
-    const len = Number(req.headers.get('Content-Length') ?? '0');
-    if (len > maxBytes) throw new HttpError(413, 'Request too large');
-    const text = await req.text();
-    if (text.length > maxBytes) throw new HttpError(413, 'Request too large');
-    try {
-      return v.obj(JSON.parse(text) as unknown);
-    } catch (e) {
-      if (e instanceof v.BadRequest) throw e;
-      throw new HttpError(400, 'Body must be JSON');
-    }
-  }
 
   // ───────────── AI ─────────────
 
@@ -361,32 +175,22 @@ export function createApp(deps: Deps = defaultDeps): { fetch(req: Request, env: 
     const pw = body['password'];
     if (typeof pw !== 'string' || pw.length === 0 || pw.length > 200) throw new HttpError(400, 'Please enter your Tzivos Hashem password.');
     await limit(env, 'connect', user.id, 'password attempts');
-    const ring = await loadKeyRing(env); // fail before contacting the site if keys are misconfigured
-    const client = deps.newClient();
-    try {
-      await client.login(user.email, pw);
-    } catch (e) {
-      if (isRejection(e)) {
-        return json(
-          {
-            error: `tzivoshashem.com did not accept this password for ${user.email}. Your Tzivos Hashem username must be this email address — if your account there uses a different username or email, change it on tzivoshashem.com (or sign in here with that email).`,
-            code: 'th_rejected',
-          },
-          400,
-        );
-      }
-      throw siteError(e);
+    if ((await sessions.connect(env, user, pw)) === 'rejected') {
+      return json(
+        {
+          error: `tzivoshashem.com did not accept this password for ${user.email}. Your Tzivos Hashem username must be this email address — if your account there uses a different username or email, change it on tzivoshashem.com (or sign in here with that email).`,
+          code: 'th_rejected',
+        },
+        400,
+      );
     }
-    const now = nowMs();
-    await store.putCredential(env.DB, user.id, await sealPassword(ring, user.id, pw), now);
-    sites.set(user.id, { client, stamp: now, children: null }, now);
     return json({ connected: true });
   }
 
   async function handleDisconnect(env: Env, user: SessionUser): Promise<Response> {
     await limit(env, 'account', user.id, 'account changes');
     await store.deleteCredential(env.DB, user.id);
-    sites.delete(user.id);
+    sessions.invalidate(user.id);
     return json({ connected: false });
   }
 
@@ -394,7 +198,7 @@ export function createApp(deps: Deps = defaultDeps): { fetch(req: Request, env: 
     const body = await readJson(req, 1024);
     if (body['confirm'] !== 'DELETE') throw new HttpError(400, 'Type DELETE to confirm.');
     await store.deleteUserEverything(env.DB, user);
-    sites.delete(user.id);
+    sessions.invalidate(user.id);
     const secure = new URL(req.url).protocol === 'https:';
     const res = json({ deleted: true });
     for (const name of ['better-auth.session_token', 'better-auth.session_data', '__Secure-better-auth.session_token', '__Secure-better-auth.session_data']) {
@@ -574,14 +378,11 @@ export function createApp(deps: Deps = defaultDeps): { fetch(req: Request, env: 
       const url = new URL(req.url);
       try {
         // CSRF belt-and-braces on top of SameSite=Lax cookies: cross-origin POSTs are refused.
-        if (req.method === 'POST') {
-          const origin = req.headers.get('Origin');
-          const fetchSite = req.headers.get('Sec-Fetch-Site');
-          if ((origin !== null && origin !== url.origin) || fetchSite === 'cross-site') return json({ error: 'Cross-origin request refused' }, 403);
-        }
+        const refused = originGuard(req, url);
+        if (refused) return refused;
         const path = url.pathname;
         if (path.startsWith('/api/auth/')) return await handleAuth(req, env, url);
-        if (path === '/auth/confirm' && req.method === 'GET') return html(confirmPage(url.searchParams), 200, { 'Referrer-Policy': 'no-referrer' });
+        if (path === '/auth/confirm' && req.method === 'GET') return html(confirmPage(url.searchParams, { appName: 'Mission Sheets' }), 200, { 'Referrer-Policy': 'no-referrer' });
 
         const isApi = path.startsWith('/api/');
         const isPrint = path.startsWith('/print/');
@@ -608,36 +409,12 @@ export function createApp(deps: Deps = defaultDeps): { fetch(req: Request, env: 
   };
 }
 
-function siteError(e: unknown): Error {
-  if (e instanceof HttpError) return e;
-  const msg = e instanceof Error ? e.message : String(e);
-  if (e instanceof AuthError || e instanceof TypeError) {
-    return new HttpError(
-      502,
-      `Could not reach tzivoshashem.com (${redact(msg).slice(0, 120)}). If this keeps happening the site may be blocking requests from Cloudflare Workers.`,
-      { code: 'site_unreachable' },
-    );
-  }
-  return e instanceof Error ? e : new Error(msg);
-}
-
 function errorResponse(e: unknown, log: (m: string) => void): Response {
-  if (e instanceof HttpError) return json({ error: e.message, ...e.extra }, e.status, e.headers);
-  if (e instanceof v.BadRequest) return json({ error: e.message }, 400);
-  const msg = redact(e instanceof Error ? e.message : String(e));
-  if (e instanceof AuthError) return json({ error: siteError(e).message, code: 'site_unreachable' }, 502);
-  if (e instanceof ConfigError || e instanceof CredentialKeyError) {
-    log(`config error: ${msg}`);
-    return json({ error: 'The server is not fully configured. Please tell the app owner.' }, 503);
-  }
-  if (e instanceof EmailError) {
-    log(`email error: ${msg}`);
-    return json({ error: 'Could not send the email. Please try again later.' }, 502);
-  }
-  if (/^Sheet does not match/.test(msg)) return json({ error: msg }, 409);
-  if (e instanceof Anthropic.RateLimitError) return json({ error: 'The AI reader is busy. Please try again in a minute.' }, 503);
-  if (e instanceof Anthropic.APIError) return json({ error: `AI reading failed${e.status ? ` (HTTP ${e.status})` : ''}. Please try again or type the numbers in.` }, 502);
-  if (e instanceof ClaudeReadError) return json({ error: `Reading failed: ${msg}` }, 502);
-  log(`unhandled: ${msg.slice(0, 300)}`);
-  return json({ error: 'Server error' }, 500);
+  return baseErrorResponse(e, log, (err, msg) => {
+    if (/^Sheet does not match/.test(msg)) return json({ error: msg }, 409);
+    if (err instanceof Anthropic.RateLimitError) return json({ error: 'The AI reader is busy. Please try again in a minute.' }, 503);
+    if (err instanceof Anthropic.APIError) return json({ error: `AI reading failed${err.status ? ` (HTTP ${err.status})` : ''}. Please try again or type the numbers in.` }, 502);
+    if (err instanceof ClaudeReadError) return json({ error: `Reading failed: ${msg}` }, 502);
+    return null;
+  });
 }
