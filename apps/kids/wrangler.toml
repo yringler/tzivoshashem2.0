@@ -1,0 +1,35 @@
+# Cloudflare Worker for the kids' missions site. SCAFFOLD: the Worker only serves web/dist and answers 404 on
+# /api for now (docs/KIDS_APP_PLAN.md §2). Same D1 database as the sheets app (apps/sheets/wrangler.toml).
+name = "tzivoshashem-kids"
+main = "worker/src/index.ts"
+compatibility_date = "2026-11-25"
+# Better Auth needs AsyncLocalStorage (node:async_hooks).
+compatibility_flags = ["nodejs_compat"]
+
+[assets]
+directory = "web/dist"
+binding = "ASSETS"
+run_worker_first = true
+
+# SAME database as the sheets app: paste the same database_id.
+[[d1_databases]]
+binding = "DB"
+database_name = "tzivoshashem"
+database_id = "00000000-0000-0000-0000-000000000000"
+# For local `--local` applies only; CI applies migrations through the sheets app.
+migrations_dir = "../../migrations"
+
+[vars]
+BETTER_AUTH_URL = "https://kids.example.org"
+EMAIL_FROM = "My Missions <signin@example.org>"
+# Fallback only (the client sends its own date and zone; see docs/KIDS_APP_PLAN.md §2.4).
+TIMEZONE = "America/New_York"
+# e.g. "example.org" once both apps are on one custom domain. Empty = host-only cookies.
+COOKIE_DOMAIN = ""
+# e.g. "https://sheets.example.org"
+TRUSTED_ORIGINS = ""
+# Parent-area links to connect/disconnect/delete.
+SHEETS_APP_URL = ""
+
+# Secrets (never in this file): BETTER_AUTH_SECRET, CREDENTIALS_KEY_V* (shared with the sheets Worker),
+# RESEND_API_KEY. No ANTHROPIC_API_KEY, no KV. Local development: .dev.vars.

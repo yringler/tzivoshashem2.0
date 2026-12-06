@@ -1,0 +1,21 @@
+{
+  "name": "@th/kids-app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The kids' missions site (Worker tzivoshashem-kids + Preact web UI). Scaffold only so far: see docs/KIDS_APP_PLAN.md",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.worker.json && tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.node.json",
+    "build": "tsx web/build.ts",
+    "check": "tsx web/build.ts && wrangler deploy --dry-run --outdir dist/worker",
+    "dev": "tsx web/build.ts && wrangler dev --persist-to ../../.wrangler/state --port 8790"
+  },
+  "dependencies": {
+    "@th/core": "workspace:*",
+    "@th/server": "workspace:*",
+    "preact": "^11.3.0"
+  },
+  "devDependencies": {
+    "@th/testing": "workspace:*"
+  }
+}

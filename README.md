@@ -23,9 +23,10 @@ A pnpm workspace. Internal packages have no build step: their `exports` point st
 | `packages/testing/` (`@th/testing`) | Test helpers only: FakeD1 (node:sqlite + the real migrations), a fake tzivoshashem.com, the samples. |
 | `apps/cli/` (`@th/cli`) | `th children \| week \| mark \| print \| scan \| scan-official`. |
 | `apps/sheets/` (`@th/sheets-app`) | The paper app: Cloudflare Worker `tzivoshashem-paper` (`worker/`, `wrangler.toml`; Better Auth magic-link accounts on D1, per-user encrypted site credentials, AI quotas) and the mobile web UI (`web/`). Scanning runs in the phone's browser. |
+| `apps/kids/` (`@th/kids-app`) | The kids' missions site (Worker `tzivoshashem-kids`, Preact UI, same D1). **Scaffold only** for now; the API contract is `apps/kids/shared/contract.ts`. Plan: `docs/KIDS_APP_PLAN.md`, spec: `docs/KIDS_APP_DESIGN.md`. |
 | `migrations/` | D1 schema (`wrangler d1 migrations apply DB`, applied by the sheets app's deploy). |
 | `reference/` | The original reverse-engineering kit: docs and redacted samples. |
-| `docs/` | `DEPLOY.md` (Cloudflare) and `VERIFY_LIVE.md` (checking the open questions against your own account). |
+| `docs/` | `DEPLOY.md` (Cloudflare), `VERIFY_LIVE.md` (checking the open questions against your own account), and the kids site's design and plan. |
 
 ## Quick start
 
@@ -37,8 +38,8 @@ pnpm th print all -o out/       # or: pnpm th print all --sample -o out/  (no lo
 pnpm th scan photo.jpg          # dry run; add --yes to write, --allow-removals to un-check
 pnpm test                       # vitest over every package and app
 pnpm typecheck                  # tsc --noEmit in every package and app
-pnpm build                      # web UI → apps/sheets/web/dist
-pnpm check                      # wrangler deploy --dry-run
+pnpm build                      # web UIs → apps/sheets/web/dist, apps/kids/web/dist
+pnpm check                      # wrangler deploy --dry-run for both Workers
 ```
 
 Web UI without secrets: `pnpm -F @th/sheets-app demo`, then open http://localhost:8788. Sign in with

@@ -20,6 +20,10 @@ What is stored (D1): the account email, sessions, the user's tzivoshashem.com pa
 daily AI-call counters and rate-limit counters. Printed sheet layouts (mission names and box positions, no child
 data) go in KV. Mission data, children and photos are **not** stored.
 
+The kids' missions Worker (`apps/kids`, `tzivoshashem-kids`) is only a scaffold so far. CI builds it and runs
+`wrangler deploy --dry-run` on it (`pnpm check`) but does not deploy it yet; its deploy steps (and pairing the
+generated secrets with this Worker) come with the kids Worker, see `docs/KIDS_APP_PLAN.md` §1.5.
+
 ## Deploying with GitHub Actions (recommended)
 
 Pushes to `main` run `.github/workflows/deploy.yml`: install, `pnpm typecheck`, `pnpm test`, `pnpm build`,

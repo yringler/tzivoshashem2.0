@@ -1,7 +1,7 @@
 # Kids' Missions site: implementation plan
 
 Status: plan for the first implementation pass. Product spec: `docs/KIDS_APP_DESIGN.md` (cited as "design §n").
-API contract: `docs/kids-api-contract.ts`, which moves to `apps/kids/shared/contract.ts` during the restructure.
+API contract: `apps/kids/shared/contract.ts` (was `docs/kids-api-contract.ts` before the restructure).
 
 ## 0. Owner decisions (these override the design doc where they differ)
 

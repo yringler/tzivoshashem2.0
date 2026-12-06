@@ -1,7 +1,7 @@
 /**
  * Kids' Missions site: HTTP API contract between the kids Worker and the kids web UI.
  *
- * Final location (after the monorepo restructure): apps/kids/shared/contract.ts
+ * Location: apps/kids/shared/contract.ts (moved here from docs/kids-api-contract.ts in the monorepo restructure)
  *   - imported by the Worker as   '../../shared/contract.js'  (from apps/kids/worker/src/*)
  *   - imported by the web UI as   '../../shared/contract.js'  (from apps/kids/web/src/*)
  *
