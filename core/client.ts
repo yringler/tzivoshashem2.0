@@ -40,6 +40,20 @@ const safeAtob = (s: string): string => {
   }
 };
 
+/** auth.php returns the key as plain text; tolerate a JSON-quoted or percent-encoded variant. */
+function normalizeAuthBody(text: string): string {
+  let body = text.trim();
+  if (/^"[^"]*"$/.test(body)) body = body.slice(1, -1);
+  if (/%[0-9A-Fa-f]{2}/.test(body)) {
+    try {
+      body = decodeURIComponent(body);
+    } catch {
+      /* leave as-is; validation below rejects it */
+    }
+  }
+  return body.trim();
+}
+
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -133,14 +147,18 @@ export class TzivosHashemClient {
       form: { username, password },
       referer: `${this.base}/mobile/reg/`,
     });
-    const body = (await res.text()).trim();
-    // Success body is the admin key: base64("<familyId>:<hex>"). (UNVERIFIED: exact failure format.)
-    const looksLikeKey = /^[A-Za-z0-9+/]+=*$/.test(body) && safeAtob(body).includes(':');
+    const body = normalizeAuthBody(await res.text());
+    // Success body is the admin key: base64("<familyId>:<hex>"). (UNVERIFIED: exact failure format —
+    // anything that is not a base64 "id:hash" string is treated as failure; see docs/VERIFY_LIVE.md.)
+    const looksLikeKey = /^[A-Za-z0-9+/]+=*$/.test(body) && /^\d+:/.test(safeAtob(body));
     if (!res.ok || !looksLikeKey || !this.cookies.has('PHPSESSID')) {
+      this.cookies.clear();
       throw new AuthError(`Login failed (HTTP ${res.status})`);
     }
-    // The browser's JS stores this as the `admin` cookie.
-    this.cookies.set('admin', encodeURIComponent(body));
+    // The browser's JS stores this as the `admin` cookie. Percent-encode it so PHP's cookie
+    // urldecode() gives back the exact key ('+' would otherwise become a space). If the server
+    // ever sets the cookie itself, trust its value instead.
+    if (!this.cookies.has('admin')) this.cookies.set('admin', encodeURIComponent(body));
   }
 
   /** Re-login once if a call looks unauthenticated. */
@@ -167,11 +185,16 @@ export class TzivosHashemClient {
         form: { admin: decodeURIComponent(key) },
       });
       const text = await res.text();
+      let parsed: unknown;
       try {
-        return JSON.parse(text) as GetChildrenResponse;
+        parsed = JSON.parse(text);
       } catch {
         throw new AuthError('getChildren returned non-JSON (session expired?)');
       }
+      if (typeof parsed !== 'object' || parsed === null || typeof (parsed as { children?: unknown }).children !== 'object') {
+        throw new AuthError('getChildren returned no children object (session expired?)');
+      }
+      return parsed as GetChildrenResponse;
     });
   }
 

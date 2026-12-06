@@ -65,7 +65,9 @@ function parseDailyCells(li: HTMLElement, weekStart: Jdn): DailyCell[] {
     const numInput = td.querySelector('input.textInput');
     if (markId) {
       const [t, d, s] = markId.split(':');
-      cells.push({ state: 'box', dayIndex, jdn: Number(d) || jdn, taskId: Number(t), checked: s === '1' });
+      // State is the 3rd id part; the sibling span.checked is a second signal (OPEN_QUESTIONS #9).
+      const checked = s === '1' || td.querySelector('span.dMark > span.checked') !== null;
+      cells.push({ state: 'box', dayIndex, jdn: Number(d) || jdn, taskId: Number(t), checked });
     } else if (numInput) {
       const [t, d] = (numInput.getAttribute('id') ?? '').split(':');
       cells.push({ state: 'number', dayIndex, jdn: Number(d) || jdn, taskId: Number(t), value: num(numInput.getAttribute('value')) });

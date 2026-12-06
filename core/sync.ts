@@ -1,6 +1,24 @@
 import type { TzivosHashemClient } from './client.js';
+import { weekStartFriday } from './jdn.js';
 import { parseMissionPage, layoutHash } from './parseMissionPage.js';
-import type { Jdn, Mission, MissionWeek, ScannedSheet, SyncPlan, WriteOp } from './types.js';
+import type { ChildId, Jdn, Mission, MissionWeek, ScannedSheet, SyncPlan, WriteOp } from './types.js';
+
+/** The fetched page is not the week that was asked for (e.g. the server ignored `d=`). */
+export class WeekMismatchError extends Error {}
+
+/**
+ * Fetch + parse a child's week. When `weekJdn` is given, verify the server actually returned that
+ * week — if `d=` were ever ignored (OPEN_QUESTIONS #4) we must not write last week's paper onto this week.
+ */
+export async function fetchWeek(client: TzivosHashemClient, childId: ChildId, weekJdn?: Jdn): Promise<MissionWeek> {
+  const week = parseMissionPage(await client.getMissionPageHtml(childId, weekJdn), childId);
+  if (weekJdn !== undefined && week.weekStartJdn !== weekStartFriday(weekJdn)) {
+    throw new WeekMismatchError(`Asked for the week of JDN ${weekJdn} but the site returned the week starting ${week.weekStartJdn}`);
+  }
+  return week;
+}
+
+const validNumber = (v: number): boolean => Number.isInteger(v) && v >= 0 && v <= 999;
 
 export interface PlanOptions {
   /** Paper is source of truth: un-check things that are blank on paper. Default false (additive only). */
@@ -41,6 +59,7 @@ export async function planSync(live: MissionWeek, sheet: ScannedSheet, opts: Pla
       if (c.state === 'number') {
         if (!isNum(cell)) { skip('expected number'); continue; }
         const v = cell.value ?? 0;
+        if (!validNumber(v)) { skip('invalid number'); continue; }
         if (v !== (c.value ?? 0) && (v > 0 || opts.allowRemovals)) {
           ops.push({ op: 'setNumber', childId: sheet.childId, taskId: c.taskId, jdn: c.jdn, value: v, label });
         }
@@ -67,6 +86,7 @@ export async function planSync(live: MissionWeek, sheet: ScannedSheet, opts: Pla
     // weeklyNumber
     if (!isNum(cell)) { skip('expected number'); continue; }
     const v = cell.value ?? 0;
+    if (!validNumber(v)) { skip('invalid number'); continue; }
     if (v !== (m.value ?? 0) && (v > 0 || opts.allowRemovals)) {
       ops.push({ op: 'setNumber', childId: sheet.childId, taskId: m.taskId, jdn: m.jdn, value: v, label });
     }
@@ -97,14 +117,14 @@ export async function applyPlan(client: TzivosHashemClient, plan: SyncPlan): Pro
 
 /** Full cycle: fetch → plan → apply → recompute medals → re-fetch → verify. */
 export async function syncSheet(client: TzivosHashemClient, sheet: ScannedSheet, opts: PlanOptions & { dryRun?: boolean }) {
-  const live = parseMissionPage(await client.getMissionPageHtml(sheet.childId, sheet.weekStartJdn), sheet.childId);
+  const live = await fetchWeek(client, sheet.childId, sheet.weekStartJdn);
   const plan = await planSync(live, sheet, opts);
   if (opts.dryRun || plan.ops.length === 0) return { plan, result: null, unverified: [] as WriteOp[] };
 
   const result = await applyPlan(client, plan);
   await client.updateMedalsRanks(sheet.childId);
 
-  const after = parseMissionPage(await client.getMissionPageHtml(sheet.childId, sheet.weekStartJdn), sheet.childId);
+  const after = await fetchWeek(client, sheet.childId, sheet.weekStartJdn);
   const replan = await planSync(after, sheet, opts);
   // Anything still planned after applying did not persist.
   return { plan, result, unverified: replan.ops };
