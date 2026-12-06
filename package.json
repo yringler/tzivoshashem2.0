@@ -14,12 +14,25 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "node-html-parser": "^9.0.14"
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@fontsource/noto-sans": "^5.3.1",
+    "@fontsource/noto-sans-hebrew": "^5.3.1",
+    "@hebcal/core": "^6.17.1",
+    "fast-png": "^8.0.0",
+    "jpeg-js": "^0.4.4",
+    "jsqr": "^1.4.0",
+    "node-html-parser": "^9.0.14",
+    "qrcode": "^1.5.4"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261203.1",
     "@types/node": "^26.6.11",
+    "@types/qrcode": "^1.5.6",
+    "esbuild": "^0.28.2",
+    "playwright": "1.63.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.171.0"
   }
 }
