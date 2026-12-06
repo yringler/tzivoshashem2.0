@@ -5,6 +5,12 @@ compatibility_date = "2026-11-25"
 # Better Auth needs AsyncLocalStorage (node:async_hooks).
 compatibility_flags = ["nodejs_compat"]
 
+# Served on a Cloudflare Custom Domain: on deploy, Wrangler creates the DNS record and certificate for this
+# hostname. The zone torahlearningtools.com must be on the same Cloudflare account.
+routes = [{ pattern = "missions.torahlearningtools.com", custom_domain = true }]
+# Only the custom domain serves the app; BETTER_AUTH_URL refuses other origins anyway.
+workers_dev = false
+
 # Static UI built by `pnpm web:build` into web/dist. run_worker_first: the Worker adds security headers (CSP,
 # no-store) to every asset. The UI files are public; all data is behind /api with a session.
 [assets]
@@ -27,10 +33,10 @@ binding = "LAYOUTS"
 id = "00000000000000000000000000000000"
 
 [vars]
-# Public URL of the app (magic links, origin checks). Set to your workers.dev URL or custom domain.
-BETTER_AUTH_URL = "https://tzivoshashem-paper.example.workers.dev"
+# Public URL of the app (magic links, origin checks). Must match the custom domain in `routes` above.
+BETTER_AUTH_URL = "https://missions.torahlearningtools.com"
 # Sender for magic-link emails; the domain must be verified in Resend.
-EMAIL_FROM = "Mission Sheets <signin@example.org>"
+EMAIL_FROM = "Mission Sheets <signin@torahlearningtools.com>"
 # "Today" for the never-write-future-days rule.
 TIMEZONE = "America/New_York"
 # AI cost controls: calls per user per UTC day, and for the whole app per UTC day (0 = AI off).
