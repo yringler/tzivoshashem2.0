@@ -17,7 +17,9 @@ If any of these matter, report them to Tzivos Hashem rather than testing further
 5. `PHPSESSID` cookie lacks `Secure`/`HttpOnly`/`SameSite`.
 
 ## Credential hygiene for this project
-- Credentials via env/secret store only (`TH_USER`, `TH_PASS`). Never commit `.env`.
+- CLI: credentials via env only (`TH_USER`, `TH_PASS`). Never commit `.env`.
+- Web app: each user's site password is AES-256-GCM encrypted in D1 (keys `CREDENTIALS_KEY_V<n>`, Worker
+  secrets) and decrypted only to log in; see docs/DEPLOY.md.
 - Redact `admin=`, `PHPSESSID`, `password` in all logs (the client does this).
 - Fixtures in `samples/` are redacted; keep it that way if you add more.
 - Children's names/IDs are personal data — keep the repo private.
