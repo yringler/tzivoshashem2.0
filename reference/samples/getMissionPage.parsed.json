@@ -1,0 +1,2427 @@
+{
+  "childId": 10001,
+  "weekStartJdn": 2461379,
+  "parsha": "וַיֵּשֶׁב",
+  "dateRangeLabel": "Dec 4 - Dec 10 / כ\"ד כסלו - ל' כסלו",
+  "previousWeekJdn": 2461378,
+  "sections": [
+    "Report Your Missions Daily",
+    "Waking up like a Chayol",
+    "Davening like a Chayol",
+    "Going to sleep like a Chayol",
+    "Say the 12 Pesukim",
+    "Sometime during the week",
+    "Preparing for Shabbos",
+    "Shabbos Mevorchim",
+    "Shabbos Davening",
+    "During the Shabbos Meal",
+    "חנוכה",
+    "מבצעים",
+    "Learn the 12 Pesukim"
+  ],
+  "missions": [
+    {
+      "key": "0:0",
+      "section": "Report Your Missions Daily",
+      "name": "Report Missions",
+      "description": "I filled out my missions for today.",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "box",
+          "dayIndex": 0,
+          "jdn": 2461379,
+          "taskId": 17956563,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 17956563,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 17956563,
+          "checked": false
+        },
+        {
+          "state": "future",
+          "dayIndex": 3,
+          "jdn": 2461382
+        },
+        {
+          "state": "future",
+          "dayIndex": 4,
+          "jdn": 2461383
+        },
+        {
+          "state": "future",
+          "dayIndex": 5,
+          "jdn": 2461384
+        },
+        {
+          "state": "future",
+          "dayIndex": 6,
+          "jdn": 2461385
+        }
+      ]
+    },
+    {
+      "key": "1:0",
+      "section": "Waking up like a Chayol",
+      "name": "מודה אני",
+      "description": "As soon as I woke up, I put my hands together, (lowered my head and) said מודה אני out loud.",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": "https://tzivoshashem.com/mission_report/color/Modeh-Ani_boy.jpg",
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "box",
+          "dayIndex": 0,
+          "jdn": 2461379,
+          "taskId": 17956555,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 17956555,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 17956555,
+          "checked": false
+        },
+        {
+          "state": "future",
+          "dayIndex": 3,
+          "jdn": 2461382
+        },
+        {
+          "state": "future",
+          "dayIndex": 4,
+          "jdn": 2461383
+        },
+        {
+          "state": "future",
+          "dayIndex": 5,
+          "jdn": 2461384
+        },
+        {
+          "state": "future",
+          "dayIndex": 6,
+          "jdn": 2461385
+        }
+      ]
+    },
+    {
+      "key": "1:1",
+      "section": "Waking up like a Chayol",
+      "name": "נעגל וואסער",
+      "description": "I washed נעגל וואסער by my bed and emptied out the טמא water.",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": "https://tzivoshashem.com/mission_report/color/Negel-Vasser-Version-2_boy.jpg",
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "box",
+          "dayIndex": 0,
+          "jdn": 2461379,
+          "taskId": 17956556,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 17956556,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 17956556,
+          "checked": false
+        },
+        {
+          "state": "future",
+          "dayIndex": 3,
+          "jdn": 2461382
+        },
+        {
+          "state": "future",
+          "dayIndex": 4,
+          "jdn": 2461383
+        },
+        {
+          "state": "future",
+          "dayIndex": 5,
+          "jdn": 2461384
+        },
+        {
+          "state": "future",
+          "dayIndex": 6,
+          "jdn": 2461385
+        }
+      ]
+    },
+    {
+      "key": "1:2",
+      "section": "Waking up like a Chayol",
+      "name": "Getting Dressed Modestly",
+      "description": "I got dressed modestly, even when alone, to show my respect to 'ה who is always in front of me.",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "box",
+          "dayIndex": 0,
+          "jdn": 2461379,
+          "taskId": 17956557,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 17956557,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 17956557,
+          "checked": false
+        },
+        {
+          "state": "future",
+          "dayIndex": 3,
+          "jdn": 2461382
+        },
+        {
+          "state": "future",
+          "dayIndex": 4,
+          "jdn": 2461383
+        },
+        {
+          "state": "future",
+          "dayIndex": 5,
+          "jdn": 2461384
+        },
+        {
+          "state": "future",
+          "dayIndex": 6,
+          "jdn": 2461385
+        }
+      ]
+    },
+    {
+      "key": "1:3",
+      "section": "Waking up like a Chayol",
+      "name": "ציצית",
+      "description": "I checked that my ציצית are kosher before I made the ברכה on them (and accepted on myself to keep 'ה's mitzvos).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": "https://tzivoshashem.com/mission_report/color/Tzizis.jpg",
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "box",
+          "dayIndex": 0,
+          "jdn": 2461379,
+          "taskId": 17956559,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 17956559,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 17956559,
+          "checked": false
+        },
+        {
+          "state": "future",
+          "dayIndex": 3,
+          "jdn": 2461382
+        },
+        {
+          "state": "future",
+          "dayIndex": 4,
+          "jdn": 2461383
+        },
+        {
+          "state": "future",
+          "dayIndex": 5,
+          "jdn": 2461384
+        },
+        {
+          "state": "future",
+          "dayIndex": 6,
+          "jdn": 2461385
+        }
+      ]
+    },
+    {
+      "key": "1:4",
+      "section": "Waking up like a Chayol",
+      "name": "נטילת ידים",
+      "description": "I washed 2nd נעגל וואסער and said the \"ברכה \"על נטילת ידים (with my hands held up by my פיאות).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": "https://tzivoshashem.com/mission_report/color/1Negel-Vasser1_boy.jpg",
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "box",
+          "dayIndex": 0,
+          "jdn": 2461379,
+          "taskId": 17956558,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 17956558,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 17956558,
+          "checked": false
+        },
+        {
+          "state": "future",
+          "dayIndex": 3,
+          "jdn": 2461382
+        },
+        {
+          "state": "future",
+          "dayIndex": 4,
+          "jdn": 2461383
+        },
+        {
+          "state": "future",
+          "dayIndex": 5,
+          "jdn": 2461384
+        },
+        {
+          "state": "future",
+          "dayIndex": 6,
+          "jdn": 2461385
+        }
+      ]
+    },
+    {
+      "key": "2:0",
+      "section": "Davening like a Chayol",
+      "name": "Daily Sefer Hamitzvos",
+      "description": "I learned or heard ספר המצוות of the day.",
+      "mandatory": true,
+      "campaign": "sefer-hamitzvos",
+      "pictureUrl": "https://tzivoshashem.com/mission_report/color/14Sefer-Hamitzvos.jpg",
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "box",
+          "dayIndex": 0,
+          "jdn": 2461379,
+          "taskId": 17885725,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 17885725,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 17885725,
+          "checked": false
+        },
+        {
+          "state": "future",
+          "dayIndex": 3,
+          "jdn": 2461382
+        },
+        {
+          "state": "future",
+          "dayIndex": 4,
+          "jdn": 2461383
+        },
+        {
+          "state": "future",
+          "dayIndex": 5,
+          "jdn": 2461384
+        },
+        {
+          "state": "future",
+          "dayIndex": 6,
+          "jdn": 2461385
+        }
+      ]
+    },
+    {
+      "key": "2:1",
+      "section": "Davening like a Chayol",
+      "name": "New Tanya Lines",
+      "description": "I learned (new lines of) תניא בעל פה (before davening) for at least 5 minutes.",
+      "mandatory": true,
+      "campaign": "tanya",
+      "pictureUrl": "https://tzivoshashem.com/mission_report/color/14New-lines-Tanya.jpg",
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "box",
+          "dayIndex": 0,
+          "jdn": 2461379,
+          "taskId": 17827300,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 17827300,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 17827300,
+          "checked": false
+        },
+        {
+          "state": "future",
+          "dayIndex": 3,
+          "jdn": 2461382
+        },
+        {
+          "state": "future",
+          "dayIndex": 4,
+          "jdn": 2461383
+        },
+        {
+          "state": "future",
+          "dayIndex": 5,
+          "jdn": 2461384
+        },
+        {
+          "state": "future",
+          "dayIndex": 6,
+          "jdn": 2461385
+        }
+      ]
+    },
+    {
+      "key": "2:2",
+      "section": "Davening like a Chayol",
+      "name": "Rebbe's Kapitel",
+      "description": "I said my quota of the רבי's קאפיטל (after Davening).",
+      "mandatory": false,
+      "campaign": "hiskashrus",
+      "pictureUrl": null,
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "box",
+          "dayIndex": 0,
+          "jdn": 2461379,
+          "taskId": 17998334,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 17998334,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 17998334,
+          "checked": false
+        },
+        {
+          "state": "future",
+          "dayIndex": 3,
+          "jdn": 2461382
+        },
+        {
+          "state": "future",
+          "dayIndex": 4,
+          "jdn": 2461383
+        },
+        {
+          "state": "future",
+          "dayIndex": 5,
+          "jdn": 2461384
+        },
+        {
+          "state": "future",
+          "dayIndex": 6,
+          "jdn": 2461385
+        }
+      ]
+    },
+    {
+      "key": "2:3",
+      "section": "Davening like a Chayol",
+      "name": "Daily Tehillim",
+      "description": "I said (my kappitel and) my daily תהלים (after Davening).",
+      "mandatory": true,
+      "campaign": "Chitas",
+      "pictureUrl": "https://tzivoshashem.com/mission_report/color/9Tehilim-_boy.jpg",
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "box",
+          "dayIndex": 0,
+          "jdn": 2461379,
+          "taskId": 17891291,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 17891291,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 17891291,
+          "checked": false
+        },
+        {
+          "state": "future",
+          "dayIndex": 3,
+          "jdn": 2461382
+        },
+        {
+          "state": "future",
+          "dayIndex": 4,
+          "jdn": 2461383
+        },
+        {
+          "state": "future",
+          "dayIndex": 5,
+          "jdn": 2461384
+        },
+        {
+          "state": "future",
+          "dayIndex": 6,
+          "jdn": 2461385
+        }
+      ]
+    },
+    {
+      "key": "2:4",
+      "section": "Davening like a Chayol",
+      "name": "הלל",
+      "description": "I said (my quota of) Hallel.",
+      "mandatory": true,
+      "campaign": "Yom-Dipagra",
+      "pictureUrl": null,
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "unavailable",
+          "dayIndex": 0,
+          "jdn": 2461379
+        },
+        {
+          "state": "box",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 18195519,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 18195519,
+          "checked": false
+        },
+        {
+          "state": "future",
+          "dayIndex": 3,
+          "jdn": 2461382
+        },
+        {
+          "state": "future",
+          "dayIndex": 4,
+          "jdn": 2461383
+        },
+        {
+          "state": "future",
+          "dayIndex": 5,
+          "jdn": 2461384
+        },
+        {
+          "state": "future",
+          "dayIndex": 6,
+          "jdn": 2461385
+        }
+      ]
+    },
+    {
+      "key": "2:5",
+      "section": "Davening like a Chayol",
+      "name": "Daily Tzedaka",
+      "description": "I gave צדקה (before davening).",
+      "mandatory": false,
+      "campaign": "Tefilla",
+      "pictureUrl": "https://tzivoshashem.com/mission_report/color/Daily-Tzedaka.jpg",
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "box",
+          "dayIndex": 0,
+          "jdn": 2461379,
+          "taskId": 17800155,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 17800155,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 17800155,
+          "checked": false
+        },
+        {
+          "state": "future",
+          "dayIndex": 3,
+          "jdn": 2461382
+        },
+        {
+          "state": "future",
+          "dayIndex": 4,
+          "jdn": 2461383
+        },
+        {
+          "state": "future",
+          "dayIndex": 5,
+          "jdn": 2461384
+        },
+        {
+          "state": "future",
+          "dayIndex": 6,
+          "jdn": 2461385
+        }
+      ]
+    },
+    {
+      "key": "2:6",
+      "section": "Davening like a Chayol",
+      "name": "Shacharis",
+      "description": "I davened my שחרית quota in one place, looking inside my סידור, and saying the words out loud.",
+      "mandatory": true,
+      "campaign": "Tefilla",
+      "pictureUrl": "https://tzivoshashem.com/mission_report/color/7Shacharis_boy.jpg",
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "box",
+          "dayIndex": 0,
+          "jdn": 2461379,
+          "taskId": 17800156,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 17800156,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 17800156,
+          "checked": false
+        },
+        {
+          "state": "future",
+          "dayIndex": 3,
+          "jdn": 2461382
+        },
+        {
+          "state": "future",
+          "dayIndex": 4,
+          "jdn": 2461383
+        },
+        {
+          "state": "future",
+          "dayIndex": 5,
+          "jdn": 2461384
+        },
+        {
+          "state": "future",
+          "dayIndex": 6,
+          "jdn": 2461385
+        }
+      ]
+    },
+    {
+      "key": "2:7",
+      "section": "Davening like a Chayol",
+      "name": "Mincha",
+      "description": "I davened my מנחה quota, in one place, looking inside my סידור, and saying the words out loud.",
+      "mandatory": false,
+      "campaign": "Tefilla",
+      "pictureUrl": "https://tzivoshashem.com/mission_report/color/9Tehilim-_boy.jpg",
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "box",
+          "dayIndex": 0,
+          "jdn": 2461379,
+          "taskId": 17800157,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 17800157,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 17800157,
+          "checked": false
+        },
+        {
+          "state": "future",
+          "dayIndex": 3,
+          "jdn": 2461382
+        },
+        {
+          "state": "future",
+          "dayIndex": 4,
+          "jdn": 2461383
+        },
+        {
+          "state": "future",
+          "dayIndex": 5,
+          "jdn": 2461384
+        },
+        {
+          "state": "future",
+          "dayIndex": 6,
+          "jdn": 2461385
+        }
+      ]
+    },
+    {
+      "key": "3:0",
+      "section": "Going to sleep like a Chayol",
+      "name": "Homework",
+      "description": "I did my homework. (If you have no homework, review what you learned in school.)",
+      "mandatory": false,
+      "campaign": "Father-son",
+      "pictureUrl": "https://tzivoshashem.com/mission_report/color/Mission.jpg",
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "box",
+          "dayIndex": 0,
+          "jdn": 2461379,
+          "taskId": 17902130,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 17902130,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 17902130,
+          "checked": false
+        },
+        {
+          "state": "future",
+          "dayIndex": 3,
+          "jdn": 2461382
+        },
+        {
+          "state": "future",
+          "dayIndex": 4,
+          "jdn": 2461383
+        },
+        {
+          "state": "future",
+          "dayIndex": 5,
+          "jdn": 2461384
+        },
+        {
+          "state": "future",
+          "dayIndex": 6,
+          "jdn": 2461385
+        }
+      ]
+    },
+    {
+      "key": "3:1",
+      "section": "Going to sleep like a Chayol",
+      "name": "מנורה",
+      "description": "I made the brachos on my own menora, lit it, and watched it for half an hour.",
+      "mandatory": true,
+      "campaign": "Yom-Dipagra",
+      "pictureUrl": null,
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "box",
+          "dayIndex": 0,
+          "jdn": 2461379,
+          "taskId": 18195522,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 18195522,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 18195522,
+          "checked": false
+        },
+        {
+          "state": "future",
+          "dayIndex": 3,
+          "jdn": 2461382
+        },
+        {
+          "state": "future",
+          "dayIndex": 4,
+          "jdn": 2461383
+        },
+        {
+          "state": "future",
+          "dayIndex": 5,
+          "jdn": 2461384
+        },
+        {
+          "state": "future",
+          "dayIndex": 6,
+          "jdn": 2461385
+        }
+      ]
+    },
+    {
+      "key": "3:2",
+      "section": "Going to sleep like a Chayol",
+      "name": "הנרות הללו",
+      "description": "I sang or heard \"Haneiros Halolu\".",
+      "mandatory": true,
+      "campaign": "Yom-Dipagra",
+      "pictureUrl": null,
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "box",
+          "dayIndex": 0,
+          "jdn": 2461379,
+          "taskId": 18195523,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 18195523,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 18195523,
+          "checked": false
+        },
+        {
+          "state": "future",
+          "dayIndex": 3,
+          "jdn": 2461382
+        },
+        {
+          "state": "future",
+          "dayIndex": 4,
+          "jdn": 2461383
+        },
+        {
+          "state": "future",
+          "dayIndex": 5,
+          "jdn": 2461384
+        },
+        {
+          "state": "future",
+          "dayIndex": 6,
+          "jdn": 2461385
+        }
+      ]
+    },
+    {
+      "key": "3:3",
+      "section": "Going to sleep like a Chayol",
+      "name": "הוספה בתורה",
+      "description": "I learned extra Torah for ten minutes.",
+      "mandatory": false,
+      "campaign": "Yom-Dipagra",
+      "pictureUrl": null,
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "box",
+          "dayIndex": 0,
+          "jdn": 2461379,
+          "taskId": 18195526,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 18195526,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 18195526,
+          "checked": false
+        },
+        {
+          "state": "future",
+          "dayIndex": 3,
+          "jdn": 2461382
+        },
+        {
+          "state": "future",
+          "dayIndex": 4,
+          "jdn": 2461383
+        },
+        {
+          "state": "future",
+          "dayIndex": 5,
+          "jdn": 2461384
+        },
+        {
+          "state": "future",
+          "dayIndex": 6,
+          "jdn": 2461385
+        }
+      ]
+    },
+    {
+      "key": "3:4",
+      "section": "Going to sleep like a Chayol",
+      "name": "חנוכה געלט",
+      "description": "I received Chanuka gelt (and received extra on the fifth night).",
+      "mandatory": false,
+      "campaign": "Yom-Dipagra",
+      "pictureUrl": null,
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "box",
+          "dayIndex": 0,
+          "jdn": 2461379,
+          "taskId": 18195527,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 18195527,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 18195527,
+          "checked": false
+        },
+        {
+          "state": "future",
+          "dayIndex": 3,
+          "jdn": 2461382
+        },
+        {
+          "state": "future",
+          "dayIndex": 4,
+          "jdn": 2461383
+        },
+        {
+          "state": "future",
+          "dayIndex": 5,
+          "jdn": 2461384
+        },
+        {
+          "state": "future",
+          "dayIndex": 6,
+          "jdn": 2461385
+        }
+      ]
+    },
+    {
+      "key": "3:5",
+      "section": "Going to sleep like a Chayol",
+      "name": "ברכות",
+      "description": "I made the proper ברכות before and after I ate supper and cleaned up after myself.",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": "https://tzivoshashem.com/mission_report/color/2Brochos.jpg",
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "box",
+          "dayIndex": 0,
+          "jdn": 2461379,
+          "taskId": 17956560,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 17956560,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 17956560,
+          "checked": false
+        },
+        {
+          "state": "future",
+          "dayIndex": 3,
+          "jdn": 2461382
+        },
+        {
+          "state": "future",
+          "dayIndex": 4,
+          "jdn": 2461383
+        },
+        {
+          "state": "future",
+          "dayIndex": 5,
+          "jdn": 2461384
+        },
+        {
+          "state": "future",
+          "dayIndex": 6,
+          "jdn": 2461385
+        }
+      ]
+    },
+    {
+      "key": "3:6",
+      "section": "Going to sleep like a Chayol",
+      "name": "קריאת שמע",
+      "description": "I said my quota of שמע from a סידור (in my 'חדר צבאות ה).",
+      "mandatory": true,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": "https://tzivoshashem.com/mission_report/color/6Shema_boy.jpg",
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "box",
+          "dayIndex": 0,
+          "jdn": 2461379,
+          "taskId": 17956561,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 17956561,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 17956561,
+          "checked": false
+        },
+        {
+          "state": "future",
+          "dayIndex": 3,
+          "jdn": 2461382
+        },
+        {
+          "state": "future",
+          "dayIndex": 4,
+          "jdn": 2461383
+        },
+        {
+          "state": "future",
+          "dayIndex": 5,
+          "jdn": 2461384
+        },
+        {
+          "state": "future",
+          "dayIndex": 6,
+          "jdn": 2461385
+        }
+      ]
+    },
+    {
+      "key": "3:7",
+      "section": "Going to sleep like a Chayol",
+      "name": "Prepare נעגל וואסער",
+      "description": "I prepared נעגל וואסער by my bed.",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "box",
+          "dayIndex": 0,
+          "jdn": 2461379,
+          "taskId": 17956562,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 17956562,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 17956562,
+          "checked": false
+        },
+        {
+          "state": "future",
+          "dayIndex": 3,
+          "jdn": 2461382
+        },
+        {
+          "state": "future",
+          "dayIndex": 4,
+          "jdn": 2461383
+        },
+        {
+          "state": "future",
+          "dayIndex": 5,
+          "jdn": 2461384
+        },
+        {
+          "state": "future",
+          "dayIndex": 6,
+          "jdn": 2461385
+        }
+      ]
+    },
+    {
+      "key": "3:8",
+      "section": "Going to sleep like a Chayol",
+      "name": "Bedtime",
+      "description": "I went to bed on time.",
+      "mandatory": true,
+      "campaign": "Brias-Haguf",
+      "pictureUrl": "https://tzivoshashem.com/mission_report/color/7Bed-on-time.jpg",
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "box",
+          "dayIndex": 0,
+          "jdn": 2461379,
+          "taskId": 17838775,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 17838775,
+          "checked": false
+        },
+        {
+          "state": "box",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 17838775,
+          "checked": false
+        },
+        {
+          "state": "future",
+          "dayIndex": 3,
+          "jdn": 2461382
+        },
+        {
+          "state": "future",
+          "dayIndex": 4,
+          "jdn": 2461383
+        },
+        {
+          "state": "future",
+          "dayIndex": 5,
+          "jdn": 2461384
+        },
+        {
+          "state": "future",
+          "dayIndex": 6,
+          "jdn": 2461385
+        }
+      ]
+    },
+    {
+      "key": "4:0",
+      "section": "Say the 12 Pesukim",
+      "name": "Say the 12 Pessukim:",
+      "description": "I said the 12 Pessukim ___ times today.",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "daily",
+      "cells": [
+        {
+          "state": "number",
+          "dayIndex": 0,
+          "jdn": 2461379,
+          "taskId": 18350548,
+          "value": null
+        },
+        {
+          "state": "number",
+          "dayIndex": 1,
+          "jdn": 2461380,
+          "taskId": 18350548,
+          "value": null
+        },
+        {
+          "state": "number",
+          "dayIndex": 2,
+          "jdn": 2461381,
+          "taskId": 18350548,
+          "value": null
+        },
+        {
+          "state": "number",
+          "dayIndex": 3,
+          "jdn": 2461382,
+          "taskId": 18350548,
+          "value": null
+        },
+        {
+          "state": "number",
+          "dayIndex": 4,
+          "jdn": 2461383,
+          "taskId": 18350548,
+          "value": null
+        },
+        {
+          "state": "number",
+          "dayIndex": 5,
+          "jdn": 2461384,
+          "taskId": 18350548,
+          "value": null
+        },
+        {
+          "state": "number",
+          "dayIndex": 6,
+          "jdn": 2461385,
+          "taskId": 18350548,
+          "value": null
+        }
+      ]
+    },
+    {
+      "key": "5:0",
+      "section": "Sometime during the week",
+      "name": "Learning with Parents",
+      "description": "I learned with my parent or grandparent for at least 15 minutes (It can be what you learned in school or something of your choice). How many minutes did you learn for?",
+      "mandatory": true,
+      "campaign": "Father-son",
+      "pictureUrl": null,
+      "kind": "weeklyNumber",
+      "taskId": 17902131,
+      "jdn": 2461381,
+      "value": null,
+      "quota": null,
+      "activeRange": null
+    },
+    {
+      "key": "5:1",
+      "section": "Sometime during the week",
+      "name": "והלכת בדרכיו - יצחק אבינו",
+      "description": "I joined my Squad meeting and uncovered the way the Yetzer Hara wants us to think, feel and act.",
+      "mandatory": true,
+      "campaign": "Footsteps",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18233028,
+      "jdn": 2461381,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "5:2",
+      "section": "Sometime during the week",
+      "name": "Rebbe Video",
+      "description": "I watched a video of the רבי with the proper respect.",
+      "mandatory": true,
+      "campaign": "hiskashrus",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 17998330,
+      "jdn": 2461381,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "5:3",
+      "section": "Sometime during the week",
+      "name": "ותן טל ומטר",
+      "description": "I started saying \"ותן טל ומטר\" in my davening.",
+      "mandatory": true,
+      "campaign": "Yom-Dipagra",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18194751,
+      "jdn": 2461381,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "6:0",
+      "section": "Preparing for Shabbos",
+      "name": "Weekly Job",
+      "description": "I have a weekly job to prepare for שבת and I completed it.",
+      "mandatory": false,
+      "campaign": "Father-son",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 17902132,
+      "jdn": 2461380,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "7:0",
+      "section": "Shabbos Mevorchim",
+      "name": "Tehillim Quota",
+      "description": "I said my quota of תהלים. How many קאפיטלעך did you say? ______",
+      "mandatory": true,
+      "campaign": "Tehillim",
+      "pictureUrl": null,
+      "kind": "weeklyNumber",
+      "taskId": 18255439,
+      "jdn": 2461380,
+      "value": null,
+      "quota": {
+        "amount": 12,
+        "unit": "kapitelach"
+      },
+      "activeRange": null
+    },
+    {
+      "key": "7:1",
+      "section": "Shabbos Mevorchim",
+      "name": "Tehillim Minutes",
+      "description": "How many Minutes did you spend saying תהלים? ______",
+      "mandatory": false,
+      "campaign": "Tehillim",
+      "pictureUrl": null,
+      "kind": "weeklyNumber",
+      "taskId": 18255440,
+      "jdn": 2461380,
+      "value": null,
+      "quota": {
+        "amount": 43,
+        "unit": "minutes"
+      },
+      "activeRange": null
+    },
+    {
+      "key": "7:2",
+      "section": "Shabbos Mevorchim",
+      "name": "In shul or group",
+      "description": "I said תהלים in שול or in a group.",
+      "mandatory": false,
+      "campaign": "Tehillim",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18255441,
+      "jdn": 2461380,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "8:0",
+      "section": "Shabbos Davening",
+      "name": "Kabolas Shabbos",
+      "description": "I (went to שול and) davened my quota of קבלת שבת.",
+      "mandatory": false,
+      "campaign": "Tefilla",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 17800158,
+      "jdn": 2461380,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "8:1",
+      "section": "Shabbos Davening",
+      "name": "Shabbos Shacharis",
+      "description": "I (went to שול and) davened my שחרית and מוסף quotas.",
+      "mandatory": true,
+      "campaign": "Tefilla",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 17800159,
+      "jdn": 2461380,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "8:2",
+      "section": "Shabbos Davening",
+      "name": "Krias HaTorah",
+      "description": "I listened and followed along with the קריאת התורה at least until שלישי.",
+      "mandatory": false,
+      "campaign": "Tefilla",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 17800160,
+      "jdn": 2461380,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "8:3",
+      "section": "Shabbos Davening",
+      "name": "Shabbos Mincha",
+      "description": "I (went to שול and) davened my quota of מנחה.",
+      "mandatory": false,
+      "campaign": "Tefilla",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 17800161,
+      "jdn": 2461380,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "9:0",
+      "section": "During the Shabbos Meal",
+      "name": "Shabbos Meal Help",
+      "description": "I helped set up, serve, or clean up from the meal (on שבת).",
+      "mandatory": false,
+      "campaign": "Father-son",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 17902135,
+      "jdn": 2461380,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "9:1",
+      "section": "During the Shabbos Meal",
+      "name": "Rebbe Story",
+      "description": "I (told over or) heard a story of the רבי.",
+      "mandatory": false,
+      "campaign": "hiskashrus",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 17998331,
+      "jdn": 2461380,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "9:2",
+      "section": "During the Shabbos Meal",
+      "name": "Sicha",
+      "description": "I (told over or) heard a שיחה of the רבי.",
+      "mandatory": false,
+      "campaign": "hiskashrus",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 17998332,
+      "jdn": 2461380,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "9:3",
+      "section": "During the Shabbos Meal",
+      "name": "Rebbe's Niggun",
+      "description": "I sang one of the רבי's ניגונים (i.e אסדר לסעודתא).",
+      "mandatory": false,
+      "campaign": "hiskashrus",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 17998333,
+      "jdn": 2461380,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "9:4",
+      "section": "During the Shabbos Meal",
+      "name": "Horachamon",
+      "description": "I said the רבי's הרחמן in bentching.",
+      "mandatory": false,
+      "campaign": "hiskashrus",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 17998335,
+      "jdn": 2461380,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "9:5",
+      "section": "During the Shabbos Meal",
+      "name": "Explain Niggun",
+      "description": "I explained (or heard) the background of this week's ניגון.",
+      "mandatory": false,
+      "campaign": "Niggunim",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 17819932,
+      "jdn": 2461380,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "9:6",
+      "section": "During the Shabbos Meal",
+      "name": "Sing Niggun",
+      "description": "I sang this week's ניגון at my שבת table.",
+      "mandatory": true,
+      "campaign": "Niggunim",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 17819933,
+      "jdn": 2461380,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "10:0",
+      "section": "חנוכה",
+      "name": "שמן",
+      "description": "I ate food made with oil.",
+      "mandatory": false,
+      "campaign": "Yom-Dipagra",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18195524,
+      "jdn": 2461381,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": {
+        "start": 2461379,
+        "end": 2461385
+      }
+    },
+    {
+      "key": "10:1",
+      "section": "חנוכה",
+      "name": "דריידל",
+      "description": "I played dreidel.",
+      "mandatory": false,
+      "campaign": "Yom-Dipagra",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18195525,
+      "jdn": 2461381,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": {
+        "start": 2461379,
+        "end": 2461385
+      }
+    },
+    {
+      "key": "10:2",
+      "section": "חנוכה",
+      "name": "מנורות ציבוריות",
+      "description": "I went to a public menora lighting.",
+      "mandatory": false,
+      "campaign": "Yom-Dipagra",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18195528,
+      "jdn": 2461381,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": {
+        "start": 2461379,
+        "end": 2461385
+      }
+    },
+    {
+      "key": "10:3",
+      "section": "חנוכה",
+      "name": "דבר תורה",
+      "description": "I said or heard a dvar Torah of the Rebbe, about Chanuka.",
+      "mandatory": false,
+      "campaign": "Yom-Dipagra",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18195529,
+      "jdn": 2461381,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": {
+        "start": 2461379,
+        "end": 2461385
+      }
+    },
+    {
+      "key": "10:4",
+      "section": "חנוכה",
+      "name": "כינוס צבאות ה'",
+      "description": "I participated in this month’s Tzivos Hashem Rally.",
+      "mandatory": true,
+      "campaign": "Yom-Dipagra",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18196119,
+      "jdn": 2461381,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": {
+        "start": 2461384,
+        "end": 2461385
+      }
+    },
+    {
+      "key": "11:0",
+      "section": "מבצעים",
+      "name": "Preparations",
+      "description": "I went on מבצעים or I helped prepare מנורות to give out on מבצעים to share the light of חנוכה with others.",
+      "mandatory": true,
+      "campaign": "Mivtzoim",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 17943416,
+      "jdn": 2461381,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": {
+        "start": 2461379,
+        "end": 2461385
+      }
+    },
+    {
+      "key": "11:1",
+      "section": "מבצעים",
+      "name": "Chanukah Car Parade",
+      "description": "I joined the car מנורה parade.",
+      "mandatory": false,
+      "campaign": "Mivtzoim",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 17943417,
+      "jdn": 2461381,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": {
+        "start": 2461379,
+        "end": 2461385
+      }
+    },
+    {
+      "key": "11:2",
+      "section": "מבצעים",
+      "name": "Mitzvah Chanukah Report",
+      "description": "I took a picture of myself on מבצע חנוכה and/or wrote a report about my מבצעים and gave it to my Base Commander or to the CTH headquarters.",
+      "mandatory": false,
+      "campaign": "Mivtzoim",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 17943418,
+      "jdn": 2461381,
+      "checked": false,
+      "disabled": false,
+      "mechunachId": null,
+      "activeRange": {
+        "start": 2461379,
+        "end": 2461385
+      }
+    },
+    {
+      "key": "11:3",
+      "section": "מבצעים",
+      "name": "Pamphlet Report",
+      "description": "How many pamphlets did you give out over חנוכה?.",
+      "mandatory": false,
+      "campaign": "Mivtzoim",
+      "pictureUrl": null,
+      "kind": "weeklyNumber",
+      "taskId": 17943419,
+      "jdn": 2461381,
+      "value": null,
+      "quota": null,
+      "activeRange": {
+        "start": 2461379,
+        "end": 2461385
+      }
+    },
+    {
+      "key": "11:4",
+      "section": "מבצעים",
+      "name": "Dreidel Report",
+      "description": "How many dreidels did you give out over חנוכה?.",
+      "mandatory": false,
+      "campaign": "Mivtzoim",
+      "pictureUrl": null,
+      "kind": "weeklyNumber",
+      "taskId": 17943420,
+      "jdn": 2461381,
+      "value": null,
+      "quota": null,
+      "activeRange": {
+        "start": 2461379,
+        "end": 2461385
+      }
+    },
+    {
+      "key": "11:5",
+      "section": "מבצעים",
+      "name": "Menora Personal Report",
+      "description": "How many מנורות did you personally give out over חנוכה? (if you did it with a friend/family, divide your total).",
+      "mandatory": false,
+      "campaign": "Mivtzoim",
+      "pictureUrl": null,
+      "kind": "weeklyNumber",
+      "taskId": 17943421,
+      "jdn": 2461381,
+      "value": null,
+      "quota": null,
+      "activeRange": {
+        "start": 2461379,
+        "end": 2461385
+      }
+    },
+    {
+      "key": "11:6",
+      "section": "מבצעים",
+      "name": "Menora Group Report",
+      "description": "How many מנורות did you give out in total together with your friend/s?.",
+      "mandatory": false,
+      "campaign": "Mivtzoim",
+      "pictureUrl": null,
+      "kind": "weeklyNumber",
+      "taskId": 17943422,
+      "jdn": 2461381,
+      "value": null,
+      "quota": null,
+      "activeRange": {
+        "start": 2461379,
+        "end": 2461385
+      }
+    },
+    {
+      "key": "11:7",
+      "section": "מבצעים",
+      "name": "Mivtzah Chanukah Report",
+      "description": "How many minutes did you spend on מבצע חנוכה?.",
+      "mandatory": false,
+      "campaign": "Mivtzoim",
+      "pictureUrl": null,
+      "kind": "weeklyNumber",
+      "taskId": 17943423,
+      "jdn": 2461381,
+      "value": null,
+      "quota": null,
+      "activeRange": {
+        "start": 2461379,
+        "end": 2461385
+      }
+    },
+    {
+      "key": "12:0",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Torah-Words",
+      "description": "I know the words of the Possuk Torah by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18348702,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:1",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Torah-Translation",
+      "description": "I know the translation of the Possuk Torah by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18348703,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:2",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Torah-Explanation",
+      "description": "I know the explanation of the Possuk Torah by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18348704,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:3",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Shema-Words",
+      "description": "I know the words of the Possuk Shema by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18348858,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:4",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Shema-Translation",
+      "description": "I know the translation of the Possuk Shema by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18348859,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:5",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Shema-Explanation",
+      "description": "I know the explanation of the Possuk Shema by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18348860,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:6",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Bechol-Words",
+      "description": "I know the words of the Possuk Bechol by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18349014,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:7",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Bechol-Translation",
+      "description": "I know the translation of the Possuk Bechol by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18349015,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:8",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Bechol-Explanation",
+      "description": "I know the explanation of the Possuk Bechol by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18349016,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:9",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Kol-Words",
+      "description": "I know the words of the Possuk Kol by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18349170,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:10",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Kol-Translation",
+      "description": "I know the translation of the Possuk Kol by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18349171,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:11",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Kol-Explanation",
+      "description": "I know the explanation of the Possuk Kol by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18349172,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:12",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Ki-Words",
+      "description": "I know the words of the Possuk Ki by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18349326,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:13",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Ki-Translation",
+      "description": "I know the translation of the Possuk Ki by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18349327,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:14",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Ki-Explanation",
+      "description": "I know the explanation of the Possuk Ki by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18349328,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:15",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Vehiney-Words",
+      "description": "I know the words of the Possuk Vehiney by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18349482,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:16",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Vehiney-Translation",
+      "description": "I know the translation of the Possuk Vehiney by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18349483,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:17",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Vehiney-Explanation",
+      "description": "I know the explanation of the Possuk Vehiney by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18349484,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:18",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Beraishis-Words",
+      "description": "I know the words of the Possuk Beraishis by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18349638,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:19",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Beraishis-Translation",
+      "description": "I know the translation of the Possuk Beraishis by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18349639,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:20",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Beraishis-Explanation",
+      "description": "I know the explanation of the Possuk Beraishis by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18349640,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:21",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Veshinantam-Words",
+      "description": "I know the words of the Possuk Veshinantam by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18349794,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:22",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Veshinantam-Translation",
+      "description": "I know the translation of the Possuk Veshinantam by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18349795,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:23",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Veshinantam-Explanation",
+      "description": "I know the explanation of the Possuk Veshinantam by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18349796,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:24",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Yogati-Words",
+      "description": "I know the words of the Possuk Yogati by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18349950,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:25",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Yogati-Translation",
+      "description": "I know the translation of the Possuk Yogati by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18349951,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:26",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Yogati-Explanation",
+      "description": "I know the explanation of the Possuk Yogati by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18349952,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:27",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Veahavto-Words",
+      "description": "I know the words of the Possuk Veahavto by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18350106,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:28",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Veahavto-Translation",
+      "description": "I know the translation of the Possuk Veahavto by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18350107,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:29",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Veahavto-Explanation",
+      "description": "I know the explanation of the Possuk Veahavto by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18350108,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:30",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Vzeh-Words",
+      "description": "I know the words of the Possuk Vzeh by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18350262,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:31",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Vzeh-Translation",
+      "description": "I know the translation of the Possuk Vzeh by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18350263,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:32",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Vzeh-Explanation",
+      "description": "I know the explanation of the Possuk Vzeh by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18350264,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:33",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Yismach-Words",
+      "description": "I know the words of the Possuk Yismach by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18350418,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:34",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Yismach-Translation",
+      "description": "I know the translation of the Possuk Yismach by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18350419,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    },
+    {
+      "key": "12:35",
+      "section": "Learn the 12 Pesukim",
+      "name": "Learn: Possuk Yismach-Explanation",
+      "description": "I know the explanation of the Possuk Yismach by heart, and I was tested by an official tester (my parents/teacher).",
+      "mandatory": false,
+      "campaign": "Cheshbon-Hanefesh",
+      "pictureUrl": null,
+      "kind": "weeklyCheckbox",
+      "taskId": 18350420,
+      "jdn": 2461381,
+      "checked": true,
+      "disabled": true,
+      "mechunachId": null,
+      "activeRange": null
+    }
+  ]
+}
