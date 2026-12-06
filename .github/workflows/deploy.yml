@@ -1,0 +1,88 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm typecheck:all
+      - run: pnpm test
+      - run: pnpm worker:check
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm web:build
+
+      - name: Apply D1 migrations
+        run: pnpm exec wrangler d1 migrations apply DB --remote
+
+      - name: Deploy Worker
+        run: pnpm exec wrangler deploy
+
+      # Generated ONCE, inside Cloudflare only (never stored in GitHub, never printed).
+      # Never regenerated: losing the key makes stored Tzivos Hashem passwords undecryptable.
+      # Rotation = the "Rotate credentials key" workflow, which adds CREDENTIALS_KEY_V<n+1>.
+      - name: Bootstrap generated secrets (only if missing)
+        run: |
+          set -euo pipefail
+          existing="$(pnpm exec wrangler secret list --format json)"
+          if echo "$existing" | jq -e 'any(.[]; .name | test("^CREDENTIALS_KEY_V[0-9]+$"))' >/dev/null; then
+            echo "credentials key already present — leaving it alone"
+          else
+            echo "no credentials key — generating CREDENTIALS_KEY_V1"
+            openssl rand -base64 32 | tr -d '\n' | pnpm exec wrangler secret put CREDENTIALS_KEY_V1 >/dev/null
+          fi
+          if echo "$existing" | jq -e 'any(.[]; .name == "BETTER_AUTH_SECRET")' >/dev/null; then
+            echo "BETTER_AUTH_SECRET already present"
+          else
+            openssl rand -base64 32 | tr -d '\n' | pnpm exec wrangler secret put BETTER_AUTH_SECRET >/dev/null
+          fi
+
+      # Third-party keys live in GitHub secrets and are synced on every deploy (safe to overwrite).
+      - name: Sync provider secrets
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+        run: |
+          set -euo pipefail
+          for name in ANTHROPIC_API_KEY RESEND_API_KEY; do
+            value="${!name}"
+            if [ -z "$value" ]; then echo "::warning::$name is not set in GitHub secrets"; continue; fi
+            printf '%s' "$value" | pnpm exec wrangler secret put "$name" >/dev/null
+          done
