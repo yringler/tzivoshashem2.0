@@ -177,7 +177,7 @@ function cellControls(r: Review, row: Row): HTMLElement {
   }
   const val = eff !== null && 'value' in eff && eff.value !== null ? String(eff.value) : '';
   const input = h('input', {
-    type: 'number', inputmode: 'numeric', min: '0', max: '999', class: 'num', value: val, placeholder: eff === null ? 'Type number' : 'blank',
+    type: 'number', inputmode: 'numeric', min: '0', max: '999', class: 'num', value: val, placeholder: eff === null ? 'Number' : 'blank',
     'aria-label': `Number for ${rowLabel(r, row.missionKey, row.dayIndex)}`,
     onchange: (ev: Event) => {
       const t = (ev.target as HTMLInputElement).value.trim();

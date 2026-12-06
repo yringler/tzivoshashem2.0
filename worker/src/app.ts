@@ -2,6 +2,7 @@
  * The Worker app: app-password gate, JSON API, printable sheets, static assets (web/dist).
  * Everything is `Cache-Control: no-store`. Never logs secrets, cookies or raw mission HTML.
  */
+import Anthropic from '@anthropic-ai/sdk';
 import { AuthError, TzivosHashemClient, redact } from '../../core/client.js';
 import { jdnFromYmd, weekStartFriday } from '../../core/jdn.js';
 import type { SheetLayout } from '../../core/layout.js';
@@ -420,6 +421,7 @@ function errorResponse(e: unknown): Response {
   const msg = redact(e instanceof Error ? e.message : String(e));
   if (e instanceof AuthError) return json({ error: siteError(e).message }, 502);
   if (/^Sheet does not match/.test(msg)) return json({ error: msg }, 409);
+  if (e instanceof Anthropic.APIError) return json({ error: `Claude API error${e.status ? ` (HTTP ${e.status})` : ''}: ${msg.slice(0, 200)}` }, 502);
   if (e instanceof ClaudeReadError) return json({ error: `Reading failed: ${msg}` }, 502);
   return json({ error: `Server error: ${msg.slice(0, 300)}` }, 500);
 }
