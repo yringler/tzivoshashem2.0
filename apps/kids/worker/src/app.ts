@@ -9,7 +9,7 @@
 import { TzivosHashemClient } from '@th/core/client';
 import { weekStartFriday } from '@th/core/jdn';
 import { isWeekInWindow, kidsWindow } from '@th/core/kids';
-import { sessionUser, type AuthEnv, type SessionUser } from '@th/server/auth';
+import { expireHostOnlyAuthCookies, sessionUser, type AuthEnv, type SessionUser } from '@th/server/auth';
 import type { EmailSender } from '@th/server/email';
 import type { SharedEnv } from '@th/server/env';
 import { authFor, enforceRate, handleAuth, handleConnect } from '@th/server/handlers';
@@ -156,7 +156,7 @@ export function createKidsApp(deps: Deps = defaultDeps): { fetch(req: Request, e
   return {
     runtime: rt,
     async fetch(req: Request, env: Env): Promise<Response> {
-      return withHeaders(await handle(req, env), { 'Permissions-Policy': KIDS_PERMISSIONS });
+      return expireHostOnlyAuthCookies(env, req, withHeaders(await handle(req, env), { 'Permissions-Policy': KIDS_PERMISSIONS }));
     },
   };
 }

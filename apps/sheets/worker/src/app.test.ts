@@ -235,6 +235,33 @@ describe('accounts (magic link)', () => {
     expect((await app.fetch(post('/api/auth/sign-in/magic-link', { email: B }, '', 'https://evil.example'), env)).status).toBe(403);
   });
 
+  test('a stale host-only session cookie from before COOKIE_DOMAIN does not block signing in', async () => {
+    const app = createApp(deps());
+    // Before: host-only cookies, old secret (what browsers kept from the sheets app's first deploys).
+    const stale = (await signIn(app, makeEnv(), A)).split('; ').find((p) => p.startsWith('__Secure-better-auth.session_token=')) ?? '';
+    expect(stale).not.toBe('');
+    // After pairing: new secret, shared-domain cookies.
+    const env = makeEnv({ BETTER_AUTH_SECRET: 'paired-secret-'.repeat(3), COOKIE_DOMAIN: 'app.example' });
+    await requestLink(app, env, A);
+    const link = /https:\/\/app\.example\/auth\/confirm\?\S+/.exec(mail.sent.at(-1)?.text ?? '')?.[0] ?? '';
+    const page = await (await app.fetch(get(new URL(link).pathname + new URL(link).search, stale), env)).text();
+    const href = /href="(\/api\/auth\/magic-link\/verify\?[^"]+)"/.exec(page)?.[1]?.replace(/&amp;/g, '&') ?? '';
+    const verified = await app.fetch(get(href, stale), env);
+    const setCookies = verified.headers.getSetCookie();
+    const fresh = (setCookies.find((l) => l.startsWith('__Secure-better-auth.session_token=') && /Domain=app\.example/i.test(l)) ?? '').split(';')[0] ?? '';
+    expect(fresh).toMatch(/session_token=.+/);
+    // The verify response also expires the host-only copy (no Domain attribute), so the browser drops the stale one.
+    const clearsHostOnly = setCookies.some((l) => l.startsWith('__Secure-better-auth.session_token=;') && /Max-Age=0/i.test(l) && !/Domain=/i.test(l));
+    expect(clearsHostOnly).toBe(true);
+    expect((await app.fetch(get('/api/me', fresh), env)).status).toBe(200);
+    // A browser that still sends both (host-only first: older) gets its stale copy cleared on the 401.
+    const both = await app.fetch(get('/api/me', `${stale}; ${fresh}`), env);
+    expect(both.status).toBe(401);
+    expect(both.headers.getSetCookie().some((l) => l.startsWith('__Secure-better-auth.session_token=;') && !/Domain=/i.test(l))).toBe(true);
+    // The shared cookie is never expired by this.
+    expect(both.headers.getSetCookie().some((l) => /Domain=/i.test(l))).toBe(false);
+  });
+
   test('a deployed app without email configured refuses instead of logging links', async () => {
     const app = createApp({ ...deps(), emailSender: undefined });
     const env = makeEnv();
