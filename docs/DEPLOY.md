@@ -28,8 +28,7 @@ subdomain with the same D1 database and secrets. It is optional and off until yo
 
 Pushes to `main` run `.github/workflows/deploy.yml`: install, `pnpm typecheck`, `pnpm test`, `pnpm build`,
 `pnpm check` (`wrangler deploy --dry-run` for both Workers), then, in `apps/sheets`, `wrangler d1 migrations apply
-DB --remote` and `wrangler deploy`, and (only when the repository variable `DEPLOY_KIDS` is `true`) `wrangler deploy`
-in `apps/kids`. Generated secrets are created on the first deploy and never leave Cloudflare
+DB --remote` and `wrangler deploy`, and `wrangler deploy` in `apps/kids`. Generated secrets are created on the first deploy and never leave Cloudflare
 (`.github/scripts/worker-secrets.sh`).
 
 ### One-time setup
@@ -204,25 +203,21 @@ everyone out once (their old cookies were host-only).
    Both use the same D1 `database_id`.
 3. **Cloudflare API token**: the existing token already covers a second Worker (Workers Scripts: Edit). If you
    restricted it to one Worker, widen it.
-4. **Turn it on**: GitHub → Settings → Secrets and variables → Actions → **Variables** → New repository variable
-   `DEPLOY_KIDS` = `true`. Push to `main` (or run the Deploy workflow).
-5. **Secrets**:
-   - **New installation** (nothing deployed yet): nothing to do. The first deploy generates `CREDENTIALS_KEY_V1`
-     and `BETTER_AUTH_SECRET` once and writes the same value to both Workers. `RESEND_API_KEY` is copied to both;
+4. **Secrets**: nothing to do; the kids Worker deploys on every push to `main`.
+   - **New installation** (nothing deployed yet): the first deploy generates `CREDENTIALS_KEY_V1` and
+     `BETTER_AUTH_SECRET` once and writes the same value to both Workers. `RESEND_API_KEY` is copied to both;
      `ANTHROPIC_API_KEY` only to the sheets Worker.
-   - **Existing installation** (the sheets Worker already has its generated secrets): Cloudflare secrets cannot
-     be read back, so they cannot be copied to the new Worker. The first deploy with `DEPLOY_KIDS=true` deploys
-     the kids Worker, then stops at *Bootstrap generated secrets* with "Run the Pair kids app secrets workflow".
-     Run **Actions → Pair kids app secrets → Run workflow**, type `PAIR`, then re-run the deploy. Pairing writes a
-     new `CREDENTIALS_KEY_V<n+1>` and a new `BETTER_AUTH_SECRET` to both Workers. Effects: everyone is signed out
-     once; a saved password sealed with an older key shows "Ask a parent" (reconnect) in the kids app until the
-     sheets app re-seals it with the new key on its next use, or the parent re-enters the password in the kids app.
-     Older `CREDENTIALS_KEY_V*` stay on the sheets Worker only; delete them as described under *Rotating the
-     credentials key* when no rows use them.
+   - **Existing installation** (the sheets Worker already has its generated secrets, the kids Worker has none):
+     Cloudflare secrets cannot be read back, so they cannot be copied to the new Worker. *Bootstrap generated
+     secrets* detects this and pairs automatically: it writes a new `CREDENTIALS_KEY_V<n+1>` and a new
+     `BETTER_AUTH_SECRET` to both Workers. Effects: everyone is signed out once; a saved password sealed with an
+     older key shows "Ask a parent" (reconnect) in the kids app until the sheets app re-seals it with the new key on
+     its next use, or the parent re-enters the password in the kids app. Older `CREDENTIALS_KEY_V*` stay on the
+     sheets Worker only; delete them as described under *Rotating the credentials key* when no rows use them.
 
 From then on every deploy checks that both Workers have the same highest `CREDENTIALS_KEY_V*` and both have
-`BETTER_AUTH_SECRET`, and fails with the pairing hint otherwise. The **Rotate credentials key** workflow adds the
-next version (the highest on either Worker, plus one) to both Workers when `DEPLOY_KIDS` is `true`.
+`BETTER_AUTH_SECRET`, and fails otherwise (fix: **Actions → Pair kids app secrets**, type `PAIR`). The **Rotate
+credentials key** workflow adds the next version (the highest on either Worker, plus one) to both Workers.
 
 ### By hand
 
@@ -240,7 +235,7 @@ pnpm exec wrangler secret put RESEND_API_KEY
 ```
 
 (Use the next unused `CREDENTIALS_KEY_V<n>`.) Or, from the repository root with `CLOUDFLARE_API_TOKEN` set:
-`KIDS=true .github/scripts/worker-secrets.sh pair`.
+`.github/scripts/worker-secrets.sh pair`.
 
 ### Limits and behaviour worth knowing
 
