@@ -100,6 +100,7 @@ describe('week items', () => {
     expect(rows).toHaveLength(1);
     expect(rows[0]?.dots).toEqual(['done', 'done', 'open', 'future', 'future', 'future', 'future']);
     expect(rows[0]?.count).toBe(2);
+    expect(rows[0]?.reached).toBe(false);
     const pending = buildStarStrip(week, TODAY, (_i, jdn) => jdn === TODAY);
     expect(pending[0]?.count).toBe(3);
   });

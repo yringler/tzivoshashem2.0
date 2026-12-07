@@ -316,7 +316,7 @@ The second tab. It holds what belongs to the week as a whole.
 │  ‹ שבוע שעבר      השבוע · This week       │  week switcher: 3 positions, no further
 │      פרשת וישב · Dec 4–10 · כ"ד–ל' כסלו   │
 │                                          │
-│  ★ המשימות החשובות · Star missions        │  mandatory daily items, one dot per day
+│  ★ המשימות החשובות · Star missions        │  mandatory daily items, one dot per day, ★ at 5
 │   icon  שחרית       ● ● ○ · · · ·        │  tap a row → opens that mission's days
 │   icon  תניא        ● ○ ● · · · ·        │
 │   icon  לישון בזמן  ○ ● ○ · · · ·        │
@@ -345,9 +345,10 @@ The second tab. It holds what belongs to the week as a whole.
 ```
 
 - **Star missions strip**: one row per mandatory daily mission, seven dots (done, not done, not yet,
-  not on this day), each labeled with the Hebrew day letter above and the English initial below. No count
-  or target is shown: the official sheet's "5 of 7" sticker rule is unverified, so a "x/5" count was
-  dropped to avoid implying a goal. Add one back only with a clear statement of what it should mean. Tapping a row opens
+  not on this day), each labeled with the Hebrew day letter above and the English initial below. When a
+  mission is done on 5 days a big star appears at the end of the row, after the official sheet's "5 of 7"
+  sticker. No "x/5" count is shown before that; add one back only with a clear statement of what it
+  should mean. Tapping a row opens
   that mission across the week (seven large day buttons), which is the one place a child can catch up a
   single mission over several days.
 - **Weekly items**: same tile and number components as the day view. Shabbos-bound items are *not*
@@ -432,6 +433,7 @@ tappable, so a child can still add something they forgot.
 | Section finished (all tiles in a section done) | The section icon bounces, three small stars | Once per section per day |
 | "I'm done!" | Full-screen card: big star, "!כל הכבוד · Great job, Yosef!", a tally "today you reported 14 missions", [next] | Same card whether 3 or 23 are done; the number is stated without judgement |
 | Goal reached on a number | Star on the progress bar | — |
+| Star mission done on 5 days | A big star appears at the end of its row in the Week tab | No promise of a sticker |
 | Medal or rank from the site | Card: "!קיבלת מדליה · Medal awarded!" or "!עלית בדרגה · Promoted!" | Only when `updateMedalsRanks` returns a `medal` or `rank`; see below |
 
 Medal and rank cards: the response's inner fields are undocumented. Show a generic medal or rank icon
@@ -1189,7 +1191,7 @@ Data and official site (several are already in `reference/docs/OPEN_QUESTIONS.md
 5. **`updateMedalsRanks` response fields**, and whether it persists awards or only reports them (#6).
    Until known: generic award cards, and it is called once per flush.
 6. **The "5 of 7" rule.** Is 5 the real threshold for every mandatory daily item, and is it per week?
-   The strip shows no count until this is answered.
+   The strip shows the star at 5 and no count either way.
 7. **Do two simultaneous official-site sessions for one family conflict** (kids' Worker and scan Worker
    logged in at once)?
 8. **Does the official site tolerate this write volume** (up to ~200 marks per child per week, in small

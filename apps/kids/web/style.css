@@ -1054,6 +1054,13 @@ button:disabled {
   flex-shrink: 0;
 }
 
+/* Fixed width so the dots line up whether or not the star is shown. */
+.star-row__star {
+  flex-shrink: 0;
+  inline-size: 30px;
+  display: inline-flex;
+}
+
 @media (max-width: 360px) {
   .star-row {
     gap: 0.4rem;

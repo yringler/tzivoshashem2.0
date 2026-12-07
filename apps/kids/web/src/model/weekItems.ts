@@ -1,9 +1,12 @@
 /**
- * The Week tab (design §3.5): the star-missions strip (mandatory daily missions, one dot per day),
+ * The Week tab (design §3.5): the star-missions strip (mandatory daily missions, one dot per day, a star at 5),
  * the weekly items that belong to the week (active only, grouped by section) and the "My Pesukim" items. Pure.
  */
 import type { Jdn, KidsDailyItem, KidsWeek, KidsWeeklyCheckItem } from '../contract.js';
 import { type DaySection, type DayTile, weeklyTile } from './dayItems.js';
+
+/** The official sheet's "5 of 7" sticker: a star mission done on 5 days earns a star in the strip. */
+export const STAR_TARGET = 5;
 
 export type StarDot = 'done' | 'open' | 'future' | 'off';
 
@@ -11,6 +14,7 @@ export interface StarRow {
   item: KidsDailyItem;
   dots: StarDot[];
   count: number;
+  reached: boolean;
 }
 
 export function starDot(cell: KidsDailyItem['cells'][number], todayJdn: Jdn, isDone: (jdn: Jdn) => boolean): StarDot {
@@ -30,7 +34,7 @@ export function buildStarStrip(week: KidsWeek, todayJdn: Jdn, pendingDone: (item
     if (item.kind !== 'daily' || item.role !== 'mission' || !item.mandatory) continue;
     const dots = item.cells.map((c) => starDot(c, todayJdn, (jdn) => pendingDone(item, jdn)));
     const count = dots.filter((d) => d === 'done').length;
-    rows.push({ item, dots, count });
+    rows.push({ item, dots, count, reached: count >= STAR_TARGET });
   }
   return rows;
 }
