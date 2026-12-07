@@ -1,10 +1,11 @@
 /**
- * The Week tab (design §3.5): the star-missions strip (mandatory daily missions, 7 dots, count toward 5),
+ * The Week tab (design §3.5): the star-missions strip (mandatory daily missions, one dot per day, a star at 5),
  * the weekly items that belong to the week (active only, grouped by section) and the "My Pesukim" items. Pure.
  */
 import type { Jdn, KidsDailyItem, KidsWeek, KidsWeeklyCheckItem } from '../contract.js';
 import { type DaySection, type DayTile, weeklyTile } from './dayItems.js';
 
+/** The official sheet's "5 of 7" sticker: a star mission done on 5 days earns a star in the strip. */
 export const STAR_TARGET = 5;
 
 export type StarDot = 'done' | 'open' | 'future' | 'off';

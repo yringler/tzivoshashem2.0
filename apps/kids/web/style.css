@@ -1050,9 +1050,15 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
-.star-row .dots,
-.star-row__count {
+.star-row .dots {
   flex-shrink: 0;
+}
+
+/* Fixed width so the dots line up whether or not the star is shown. */
+.star-row__star {
+  flex-shrink: 0;
+  inline-size: 30px;
+  display: inline-flex;
 }
 
 @media (max-width: 360px) {
@@ -1083,6 +1089,26 @@ button:disabled {
   border: 2px solid var(--ink);
 }
 
+.dot-col {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  font-size: 0.6rem;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.dot-col__he {
+  font-family: var(--font-he-label);
+  font-weight: 700;
+}
+
+.dot-col__en {
+  font-family: var(--font-en);
+  opacity: 0.7;
+}
+
 .dot--done {
   background: var(--gold);
 }
@@ -1100,11 +1126,6 @@ button:disabled {
   border-color: transparent;
   background: var(--locked);
   transform: scale(0.5);
-}
-
-.star-row__count {
-  min-inline-size: 2.5rem;
-  font-weight: 700;
 }
 
 .pesukim-row {

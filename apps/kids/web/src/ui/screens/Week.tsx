@@ -1,4 +1,5 @@
 /** Week view (design §3.5): 3-position switcher, star strip, weekly items, "My Pesukim". */
+import { englishWeekdayLetter, hebrewWeekdayLetter } from '../../calendar/hebrew.js';
 import { S } from '../../content/strings.js';
 import { Icon } from '../../icons/Icon.js';
 import { buildStarStrip, buildWeekSections, pesukimItems } from '../../model/weekItems.js';
@@ -50,21 +51,25 @@ function StarStrip(props: { childId: number; ws: number }) {
       </h2>
       <ul class="stars">
         {rows.map((r) => {
-          const count = Math.min(r.count, 5);
-          const name = `${plainName(itemLabel(r.item))}, ${count} ${S.starRowOf.en} 5`;
+          const name = `${plainName(itemLabel(r.item))}, ${r.count} ${S.starRowOf.en} ${r.dots.length}${r.reached ? ', star' : ''}`;
           return (
           <li key={r.item.key}>
             <button type="button" class="star-row" aria-label={name} onClick={() => store.setState({ overlay: { kind: 'starRow', missionKey: r.item.key, weekStartJdn: props.ws } })}>
               <Icon name={itemLabel(r.item).icon} state="done" size={40} />
               <ItemName label={itemLabel(r.item)} class="star-row__name" />
               <span class="dots" aria-hidden="true">
-                {r.dots.map((d, i) => (
-                  <i class={`dot dot--${d}`} key={i} />
-                ))}
+                {r.dots.map((d, i) => {
+                  const jdn = r.item.cells[i]?.jdn;
+                  return (
+                    <span class="dot-col" key={i}>
+                      <span class="dot-col__he" lang="he">{jdn === undefined ? '' : hebrewWeekdayLetter(jdn)}</span>
+                      <i class={`dot dot--${d}`} />
+                      <span class="dot-col__en">{jdn === undefined ? '' : englishWeekdayLetter(jdn)}</span>
+                    </span>
+                  );
+                })}
               </span>
-              <span class="star-row__count" dir="ltr">
-                {r.reached ? <Icon name="star-big" state="done" size={30} /> : `${r.count}/5`}
-              </span>
+              <span class="star-row__star">{r.reached ? <Icon name="star-big" state="done" size={30} /> : null}</span>
             </button>
           </li>
           );
