@@ -1,6 +1,6 @@
 /** Day labels (design §4.3): the civil date in English and the Jewish date and parsha, transliterated. */
 import { Locale, getSedra } from '@hebcal/core';
-import { dateFromJdn } from '@th/core/jdn';
+import { dateFromJdn, weekday } from '@th/core/jdn';
 import type { Jdn } from '../contract.js';
 import { hdateOfJdn } from './shabbos.js';
 
@@ -11,6 +11,12 @@ const enDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric'
 export const englishWeekday = (jdn: Jdn): string => enWeekday.format(dateFromJdn(jdn));
 /** e.g. "Sun" (the day ribbon's chips). */
 export const weekdayShort = (jdn: Jdn): string => enWeekdayShort.format(dateFromJdn(jdn));
+const HE_WEEKDAY_LETTERS = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'] as const;
+const EN_WEEKDAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'] as const;
+/** Hebrew day letter: א for Sunday … ו for Friday, ש for Shabbos. */
+export const hebrewWeekdayLetter = (jdn: Jdn): string => HE_WEEKDAY_LETTERS[weekday(jdn)] ?? '';
+/** First letter of the English weekday, e.g. "F" for Friday. */
+export const englishWeekdayLetter = (jdn: Jdn): string => EN_WEEKDAY_LETTERS[weekday(jdn)] ?? '';
 /** e.g. "Dec 6" */
 export const englishDate = (jdn: Jdn): string => enDate.format(dateFromJdn(jdn));
 /** Civil day of the month, e.g. 6. */

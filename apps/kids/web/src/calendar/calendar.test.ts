@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cityForTz, padMinutesFor } from './cities.js';
-import { dayOfMonth, englishDate, englishWeekday, jewishDate, parshaOfWeek, weekdayShort } from './hebrew.js';
+import { dayOfMonth, englishDate, englishWeekday, englishWeekdayLetter, hebrewWeekdayLetter, jewishDate, parshaOfWeek, weekdayShort } from './hebrew.js';
 import { lockState } from './shabbos.js';
 
 const NY = cityForTz('America/New_York');
@@ -15,6 +15,12 @@ describe('Day labels', () => {
     expect(jewishDate(2461381)).toBe('26 Kislev');
     expect(englishWeekday(2461381)).toBe('Sunday');
     expect(englishDate(2461381)).toBe('Dec 6');
+  });
+  it('weekday letters', () => {
+    // Friday 2461379 … Thursday 2461385
+    const days = [2461379, 2461380, 2461381, 2461382, 2461383, 2461384, 2461385];
+    expect(days.map(hebrewWeekdayLetter).join('')).toBe('ושאבגדה');
+    expect(days.map(englishWeekdayLetter).join('')).toBe('FSSMTWT');
   });
   it('parsha in English', () => {
     expect(parshaOfWeek(2461379)).toBe('Vayeshev');

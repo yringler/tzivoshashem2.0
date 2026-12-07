@@ -1,4 +1,5 @@
 /** Week view (design §3.5): 3-position switcher, star strip, weekly items, "My Pesukim". */
+import { englishWeekdayLetter, hebrewWeekdayLetter } from '../../calendar/hebrew.js';
 import { S } from '../../content/strings.js';
 import { Icon } from '../../icons/Icon.js';
 import { buildStarStrip, buildWeekSections, pesukimItems } from '../../model/weekItems.js';
@@ -58,9 +59,16 @@ function StarStrip(props: { childId: number; ws: number }) {
               <Icon name={itemLabel(r.item).icon} state="done" size={40} />
               <ItemName label={itemLabel(r.item)} class="star-row__name" />
               <span class="dots" aria-hidden="true">
-                {r.dots.map((d, i) => (
-                  <i class={`dot dot--${d}`} key={i} />
-                ))}
+                {r.dots.map((d, i) => {
+                  const jdn = r.item.cells[i]?.jdn;
+                  return (
+                    <span class="dot-col" key={i}>
+                      <span class="dot-col__he" lang="he">{jdn === undefined ? '' : hebrewWeekdayLetter(jdn)}</span>
+                      <i class={`dot dot--${d}`} />
+                      <span class="dot-col__en">{jdn === undefined ? '' : englishWeekdayLetter(jdn)}</span>
+                    </span>
+                  );
+                })}
               </span>
               <span class="star-row__count" dir="ltr">
                 {r.reached ? <Icon name="star-big" state="done" size={30} /> : `${r.count}/5`}
