@@ -1,5 +1,4 @@
 /** Who's filling out? (design §3.3) */
-import { lookupRank } from '../../content/glossary.js';
 import { S } from '../../content/strings.js';
 import { Icon } from '../../icons/Icon.js';
 import { pickerOrder } from '../../prefs.js';
@@ -36,7 +35,7 @@ export function Picker() {
                         <Icon name="rank-chevrons" size={18} state="done" key={i} />
                       ))}
                     </span>
-                    {lookupRank(c.rank) ? <Label t={lookupRank(c.rank) ?? { he: '', en: '' }} class="rank__name" /> : <bdi dir="auto">{c.rank}</bdi>}
+                    <bdi dir="auto" class="rank__name">{c.rank}</bdi>
                   </span>
                 )}
                 {c.id === last && ordered.length > 1 ? <Label t={S.lastTime} class="picker__last" /> : null}

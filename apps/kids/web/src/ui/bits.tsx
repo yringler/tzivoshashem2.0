@@ -8,7 +8,10 @@ import { Icon } from '../icons/Icon.js';
 import { CHILD_COLOURS } from '../prefs.js';
 import { type SyncState, closeOverlay, goPicker, openParentGate, setTab, store, syncState, toast, toggleMute, useApp } from '../store/app.js';
 
-/** Hebrew line + English line, each with its own lang/dir; order and size come from CSS (design §5.3). */
+/**
+ * Hebrew line + English line, each with its own lang/dir; order and size come from CSS (design §5.3). UI strings
+ * have only the English line; mission and section names may have both.
+ */
 export function Label(props: { t: Bilingual; class?: string; tag?: 'div' | 'span' | 'p' | 'h1' | 'h2' | 'h3' }) {
   const Tag = props.tag ?? 'span';
   return (
@@ -27,9 +30,14 @@ export function Label(props: { t: Bilingual; class?: string; tag?: 'div' | 'span
   );
 }
 
-/** One accessible name from a bilingual string: Hebrew, then English (the page is lang=he; both are useful). */
+/** One accessible name from a bilingual string: English, then the Hebrew name if there is one. */
 export function ariaText(t: Bilingual): string {
-  return [t.he, t.en].filter(Boolean).join(' · ');
+  return [t.en, t.he].filter(Boolean).join(' · ');
+}
+
+/** A mission's name as one plain string (English when the glossary has it, otherwise the site's text). */
+export function plainName(l: ItemLabel): string {
+  return l.kind === 'glossary' ? l.en || l.he : l.text;
 }
 
 /** Site text (names, descriptions, parsha) always goes through <bdi dir="auto">. */
@@ -83,7 +91,7 @@ export function childColour(childId: number): string {
 }
 
 export function avatarLetter(c: KidChild): string {
-  return [...(c.firstHe || c.first || '?')][0] ?? '?';
+  return [...(c.first || c.firstHe || '?')][0]?.toUpperCase() ?? '?';
 }
 
 export function Avatar(props: { child: KidChild; size?: 'big' | 'small'; greyed?: boolean }) {

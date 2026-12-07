@@ -33,12 +33,11 @@ function useIdleClose(): void {
 
 export function ParentGate() {
   useIdleClose();
-  const lang = useApp((s) => (s.prefs.langMode === 'en-he' ? 'en' : 'he'));
   const [n, setN] = useState(() => 11 + Math.floor(Math.random() * 89));
   const [value, setValue] = useState('');
   const [wrong, setWrong] = useState(false);
   const [, force] = useState(0);
-  const words = useMemo(() => numberWords(n, lang), [n, lang]);
+  const words = useMemo(() => numberWords(n), [n]);
   const locked = Date.now() < lockedUntil;
   useEffect(() => {
     if (!locked) return;
@@ -68,7 +67,7 @@ export function ParentGate() {
       ) : (
         <>
           <Label t={S.typeNumber} tag="h2" />
-          <p class="gate__words" lang={lang} dir={lang === 'he' ? 'rtl' : 'ltr'}>
+          <p class="gate__words">
             {words}
           </p>
           {wrong ? <Label t={S.wrongTryAgain} class="error" /> : null}
@@ -100,17 +99,11 @@ export function ParentArea() {
             [
               ['he-en', S.langHeEn],
               ['en-he', S.langEnHe],
-              ['he', S.langHe],
             ] as const
           ).map(([m, t]) => (
             <label class="radio" key={m}>
               <input type="radio" name="lang" checked={mode === m} onChange={() => setLangMode(m)} />
-              <span dir="ltr">
-                {t.en}{' '}
-                <span class="muted" lang="he" dir="ltr">
-                  ({t.he})
-                </span>
-              </span>
+              {t.en}
             </label>
           ))}
         </fieldset>

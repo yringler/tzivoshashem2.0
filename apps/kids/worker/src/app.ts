@@ -29,7 +29,6 @@ import { handleMarks } from './marks.js';
 import { toKidsWeek } from './toKidsWeek.js';
 
 export const APP_NAME = 'My Missions';
-export const APP_NAME_HE = 'המשימות שלי';
 
 export interface Env extends SharedEnv {
   ASSETS: Fetcher;
@@ -143,7 +142,7 @@ export function createKidsApp(deps: Deps = defaultDeps): { fetch(req: Request, e
       if (originGuard(req, url)) return errorJson(403, { error: 'Cross-origin request refused', code: 'cross_origin' });
       const path = url.pathname;
       if (path.startsWith('/api/auth/')) return await handleAuth(req, env, url, { appName: APP_NAME, nowMs: nowMs(), emailSender: deps.emailSender });
-      if (path === '/auth/confirm' && req.method === 'GET') return html(confirmPage(url.searchParams, { appName: APP_NAME, appNameHe: APP_NAME_HE, theme: 'kids' }), 200, { 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': KIDS_PAGE_CSP });
+      if (path === '/auth/confirm' && req.method === 'GET') return html(confirmPage(url.searchParams, { appName: APP_NAME, theme: 'kids' }), 200, { 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': KIDS_PAGE_CSP });
       if (!path.startsWith('/api/')) return await serveStatic(req, env, url);
 
       const user = await sessionUser(authFor(env, req, { appName: APP_NAME, emailSender: deps.emailSender }), req);

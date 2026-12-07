@@ -5,12 +5,11 @@ import { Icon, type IconState } from '../icons/Icon.js';
 import type { DayTile } from '../model/dayItems.js';
 import type { TileState } from '../model/tileState.js';
 import { type AppState, bumpCounter, openPad, stateOfTile, store, tapTile, tileUiKey, useApp, valueOfTile } from '../store/app.js';
-import { ItemName, Label, ariaText, itemLabel, itemText } from './bits.js';
+import { ItemName, Label, ariaText, itemLabel, plainName } from './bits.js';
 
-/** "<item>: <action>" in both languages, for a control's accessible name. */
+/** "<item>: <action>", for a control's accessible name. */
 function bothOf(label: ReturnType<typeof itemLabel>, action: { he: string; en: string }): { he: string; en: string } {
-  const n = itemText(label);
-  return { he: `${n.he}: ${action.he}`, en: n.en ? `${n.en}: ${action.en}` : '' };
+  return { he: '', en: `${plainName(label)}: ${action.en}` };
 }
 
 function iconState(st: TileState): IconState {
@@ -72,12 +71,12 @@ function Badge(props: { st: TileState }) {
 }
 
 function HelpButton(props: { t: DayTile }) {
-  const name = itemText(itemLabel(props.t.item));
+  const name = plainName(itemLabel(props.t.item));
   return (
     <button
       type="button"
       class="tile__help"
-      aria-label={ariaText({ he: `${S.help.he}: ${name.he}`, en: name.en ? `${S.help.en}: ${name.en}` : '' })}
+      aria-label={`${S.help.en}: ${name}`}
       onClick={(e) => {
         e.stopPropagation();
         store.setState({ overlay: { kind: 'help', tile: props.t } });

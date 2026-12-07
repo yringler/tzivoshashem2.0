@@ -1,7 +1,7 @@
 import { parsedSample } from '@th/testing/samples';
 import { describe, expect, it } from 'vitest';
 import { ALL_ICON_NAMES, resolveIcon } from '../icons/icons.js';
-import { ITEMS, SECTIONS, campaignIcon, lookupItem, lookupPossuk, lookupRank, lookupSection, normalise, textDir } from './glossary.js';
+import { ITEMS, SECTIONS, campaignIcon, lookupItem, lookupPossuk, lookupSection, normalise, textDir } from './glossary.js';
 
 describe('normalise', () => {
   it('strips nikud and teamim', () => {
@@ -36,7 +36,19 @@ describe('lookup', () => {
   it('every section of the sample week has an entry; the report section is hidden', () => {
     for (const s of sample.sections) expect(lookupSection(s).kind, s).toBe('glossary');
     expect(lookupSection('Report Your Missions Daily').hidden).toBe(true);
-    expect(lookupSection('Waking up like a Chayol')).toMatchObject({ he: 'בבוקר', en: 'Morning', icon: 'sunrise' });
+    expect(lookupSection('Waking up like a Chayol')).toMatchObject({ he: '', en: 'Morning', icon: 'sunrise' });
+  });
+
+  it('Hebrew only for Torah / Yiddish terms: everyday missions and every question are English only', () => {
+    expect(lookupItem('נעגל וואסער', null)).toMatchObject({ he: 'נעגל וואסער', en: 'Negel Vasser' });
+    expect(lookupItem('Sing Niggun', null)).toMatchObject({ he: 'ניגון', en: 'Niggun' });
+    for (const name of ['Homework', 'Bedtime', 'Rebbe Video', 'Weekly Job', 'Learning with Parents', 'Pamphlet Report']) {
+      expect(lookupItem(name, null), name).toMatchObject({ kind: 'glossary', he: '' });
+    }
+    for (const e of ITEMS) {
+      expect(e.en, e.names[0]).toBeTruthy();
+      expect(e.ask?.he ?? '', e.names[0]).toBe('');
+    }
   });
 
   it('prefix families', () => {
@@ -71,17 +83,11 @@ describe('lookup', () => {
   });
 });
 
-describe('pesukim and ranks', () => {
+describe('pesukim', () => {
   it('pesukim: Hebrew opening words for the site transliterations, site English kept', () => {
     expect(lookupPossuk('Torah')).toEqual({ he: 'תורה צוה', en: 'Torah' });
     expect(lookupPossuk('Shema')?.he).toBe('שמע ישראל');
     expect(lookupPossuk('Bechol Dor')?.he).toBe('בכל דור ודור');
     expect(lookupPossuk('Something Else')).toBeNull();
-  });
-  it('ranks: Hebrew rank names, unknown → null', () => {
-    expect(lookupRank('Second Lieutenant')).toEqual({ he: 'סגן משנה', en: 'Second Lieutenant' });
-    expect(lookupRank('Major')?.he).toBe('רב סרן');
-    expect(lookupRank('Field Marshal')).toBeNull();
-    expect(lookupRank(null)).toBeNull();
   });
 });

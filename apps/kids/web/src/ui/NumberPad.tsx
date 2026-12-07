@@ -39,7 +39,7 @@ export function QuotaBar(props: { value: number; amount: number }) {
   const f = Math.min(1, props.value / props.amount);
   return (
     <div class="quota">
-      <Label t={{ he: `${S.myGoal.he}: ${props.amount}`, en: `${S.myGoal.en}: ${props.amount}` }} />
+      <Label t={{ he: '', en: `${S.myGoal.en}: ${props.amount}` }} />
       <div class="quota__bar" dir="ltr">
         <span class="quota__fill" style={{ width: `${(f * 100).toFixed(0)}%` }} />
         {props.value >= props.amount ? <Icon name="star-big" state="done" size={28} class="quota__star" /> : null}

@@ -810,10 +810,11 @@ export function toggleMute(): void {
   setSoundEnabled(!prefs.muted && !get().lock.locked);
 }
 
+/** The page is always English and left-to-right; the mode only orders the two lines of a mission name. */
 export function applyLang(mode: LangMode): void {
   const html = document.documentElement;
-  html.dir = mode === 'en-he' ? 'ltr' : 'rtl';
-  html.lang = mode === 'en-he' ? 'en' : 'he';
+  html.dir = 'ltr';
+  html.lang = 'en';
   html.dataset['langMode'] = mode;
 }
 

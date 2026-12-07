@@ -6,7 +6,7 @@ import { pesukimDone } from '../../model/pesukim.js';
 import { weekPosition } from '../../model/window.js';
 import { entryFor } from '../../store/queue.js';
 import { type AppState, isWeekClosed, retryWeek, setWeekTab, store, useApp, weekKey } from '../../store/app.js';
-import { ItemName, Label, SectionHeader, ariaText, itemLabel, itemText } from '../bits.js';
+import { ItemName, Label, SectionHeader, ariaText, itemLabel, plainName } from '../bits.js';
 import { AnyTile } from '../Tile.js';
 import { ClosedRibbon, SkeletonTiles, SlotError, WeekLabel } from './Day.js';
 
@@ -50,9 +50,8 @@ function StarStrip(props: { childId: number; ws: number }) {
       </h2>
       <ul class="stars">
         {rows.map((r) => {
-          const n = itemText(itemLabel(r.item));
           const count = Math.min(r.count, 5);
-          const name = ariaText({ he: `${n.he}, ${count} ${S.starRowOf.he} 5`, en: n.en ? `${n.en}, ${count} ${S.starRowOf.en} 5` : '' });
+          const name = `${plainName(itemLabel(r.item))}, ${count} ${S.starRowOf.en} 5`;
           return (
           <li key={r.item.key}>
             <button type="button" class="star-row" aria-label={name} onClick={() => store.setState({ overlay: { kind: 'starRow', missionKey: r.item.key, weekStartJdn: props.ws } })}>
@@ -86,7 +85,7 @@ export function WeekView() {
   return (
     <div class="week">
       <Switcher ws={ws} />
-      <WeekLabel weekStartJdn={ws} parsha={week?.parsha ?? null} range={week?.dateRangeLabel ?? null} />
+      <WeekLabel weekStartJdn={ws} range={week?.dateRangeLabel ?? null} />
       <main class="day__content">
         {closed ? <ClosedRibbon /> : null}
         {!week && slot?.error ? <SlotError error={slot.error} /> : null}

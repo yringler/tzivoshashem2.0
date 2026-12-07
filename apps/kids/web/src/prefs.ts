@@ -2,7 +2,8 @@
 import type { ChildId } from './contract.js';
 import type { KeyValueStorage } from './store/queue.js';
 
-export type LangMode = 'he-en' | 'en-he' | 'he';
+/** Which line of a mission name is the big one. The rest of the app is English only. */
+export type LangMode = 'he-en' | 'en-he';
 
 export interface Prefs {
   lastChildId: ChildId | null;
@@ -36,7 +37,7 @@ export function parsePrefs(raw: string | null): Prefs {
       lastChildId: typeof v.lastChildId === 'number' && Number.isInteger(v.lastChildId) ? v.lastChildId : null,
       childColours: colours,
       muted: v.muted === true,
-      langMode: v.langMode === 'en-he' || v.langMode === 'he' ? v.langMode : 'he-en',
+      langMode: v.langMode === 'en-he' ? 'en-he' : 'he-en',
     };
   } catch {
     return d;

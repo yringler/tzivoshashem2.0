@@ -1,12 +1,12 @@
 {
-  "name": "המשימות שלי · My Missions",
+  "name": "My Missions",
   "short_name": "My Missions",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "dir": "rtl",
-  "lang": "he",
+  "dir": "ltr",
+  "lang": "en",
   "background_color": "#FFF8EC",
   "theme_color": "#FFF8EC",
   "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]

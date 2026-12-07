@@ -1,7 +1,7 @@
 /** Sheets and cards over the child screens: help bubble, number pad, celebrations, award cards, etc. */
 import { useEffect, useState } from 'preact/hooks';
-import { hebrewDayOfMonth, stripNikud, weekdayLetter } from '../calendar/hebrew.js';
-import { type Bilingual, lookupPossuk, lookupRank } from '../content/glossary.js';
+import { dayOfMonth, stripNikud, weekdayShort } from '../calendar/hebrew.js';
+import { type Bilingual, lookupPossuk } from '../content/glossary.js';
 import { S } from '../content/strings.js';
 import { Icon } from '../icons/Icon.js';
 import { dailyTile } from '../model/dayItems.js';
@@ -65,7 +65,7 @@ function PadSheet(props: { o: Extract<Overlay, { kind: 'pad' }> }) {
         </span>
       </div>
       {quota ? <QuotaBar value={shown} amount={quota.amount} /> : null}
-      {t.value ? <Label t={{ he: `${S.savedNow.he}: ${t.value}`, en: `${S.savedNow.en}: ${t.value}` }} class="pad__saved" /> : null}
+      {t.value ? <Label t={{ he: '', en: `${S.savedNow.en}: ${t.value}` }} class="pad__saved" /> : null}
       {asked ? (
         <div class="confirm">
           <Label t={S.thatMany} tag="h3" />
@@ -127,15 +127,6 @@ function DayDone(props: { o: Extract<Overlay, { kind: 'dayDone' }> }) {
       <div class="celebrate__card">
         <Icon name="star-big" state="done" size={128} class="celebrate__star" />
         <h2 class="label">
-          <span class="label__he" lang="he" dir="rtl">
-            {S.greatJob.he.replace('!', '')}
-            {child?.firstHe ? (
-              <>
-                , <bdi>{child.firstHe}</bdi>
-              </>
-            ) : null}
-            !
-          </span>
           <span class="label__en" lang="en" dir="ltr">
             {S.greatJob.en.replace('!', '')}
             {child?.first ? (
@@ -147,16 +138,6 @@ function DayDone(props: { o: Extract<Overlay, { kind: 'dayDone' }> }) {
           </span>
         </h2>
         <p class="label">
-          <span class="label__he" lang="he" dir="rtl">
-            {S.reportedToday.he}{' '}
-            {props.o.count === 1 ? (
-              S.oneMission.he
-            ) : (
-              <>
-                <span dir="ltr">{props.o.count}</span> {S.missionsWord.he}
-              </>
-            )}
-          </span>
           <span class="label__en" lang="en" dir="ltr">
             {S.reportedToday.en} {props.o.count === 1 ? S.oneMission.en : `${props.o.count} ${S.missionsWord.en}`}
           </span>
@@ -176,7 +157,9 @@ function AwardCard(props: { kind: 'medal' | 'rank'; rank?: string | null }) {
         <Icon name={props.kind === 'medal' ? 'medal' : 'rank-chevrons'} state="done" size={128} class="celebrate__star" />
         <Label t={props.kind === 'medal' ? S.medalAwarded : S.promoted} tag="h2" />
         {props.kind === 'rank' && props.rank ? (
-          <p class="award__rank">{lookupRank(props.rank) ? <Label t={lookupRank(props.rank) ?? { he: '', en: '' }} /> : <bdi dir="auto">{props.rank}</bdi>}</p>
+          <p class="award__rank">
+            <bdi dir="auto">{props.rank}</bdi>
+          </p>
         ) : null}
         <BigButton onClick={closeOverlay} t={S.next} icon="next" />
       </div>
@@ -227,12 +210,8 @@ function StarRowSheet(props: { o: Extract<Overlay, { kind: 'starRow' }> }) {
           const disabled = !t || s === 'future' || c.state === 'unavailable';
           return (
             <button type="button" key={c.jdn} class={`week-day tile--${s} ${c.state === 'unavailable' ? 'is-off' : ''}`} disabled={disabled} onClick={() => t && t.kind === 'dailyCheck' && tapTile(props.o.weekStartJdn, t)}>
-              <span lang="he" class="chip__letter">
-                {weekdayLetter(c.jdn)}
-              </span>
-              <span lang="he" class="chip__date">
-                {hebrewDayOfMonth(c.jdn)}
-              </span>
+              <span class="chip__letter">{weekdayShort(c.jdn)}</span>
+              <span class="chip__date">{dayOfMonth(c.jdn)}</span>
               <span class="week-day__mark">
                 {s === 'saved' ? <Icon name="tick" size={28} /> : s === 'held' ? <Icon name="take-back" size={26} /> : s === 'saving' ? <span class="spinner" /> : s === 'failed' ? <Icon name="try-again" size={26} /> : s === 'future' || s === 'locked' ? <Icon name="lock-small" size={22} state="locked" /> : null}
               </span>

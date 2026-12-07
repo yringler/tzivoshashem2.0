@@ -154,8 +154,11 @@ button:disabled {
   color: var(--muted);
 }
 
-[data-lang-mode='he'] .label__en {
-  display: none;
+/* UI strings (and names with no Hebrew) have only the English line: it is the main line, not a subtitle. */
+.label__en:only-child {
+  font-size: 1.05em;
+  font-weight: 700;
+  color: var(--ink);
 }
 
 /* ───────────── Icons: one drawing, three renderings ───────────── */
@@ -228,6 +231,11 @@ button:disabled {
 .banner .label__en {
   color: var(--ink);
   opacity: 0.85;
+}
+
+.big-btn .label__en:only-child,
+.banner .label__en:only-child {
+  opacity: 1;
 }
 
 .big-btn--done {
@@ -634,12 +642,12 @@ button:disabled {
   border-radius: 16px;
   background: var(--tile);
   scroll-snap-align: center;
-  font-family: var(--font-he-label);
+  font-family: var(--font-en);
 }
 
 .chip__letter {
   font-weight: 700;
-  font-size: 1.2rem;
+  font-size: 1rem;
 }
 
 .chip__date {
@@ -682,23 +690,12 @@ button:disabled {
   font-size: 1.2rem;
 }
 
-.day-title__he {
-  font-family: var(--font-he-label);
-}
-
-.day-title__en {
+.day-title__sub {
   font-size: 0.85rem;
   color: var(--muted);
   font-weight: 400;
 }
 
-[data-lang-mode='en-he'] .day-title {
-  flex-direction: column-reverse;
-}
-
-[data-lang-mode='he'] .day-title__en {
-  display: none;
-}
 
 .banner {
   display: flex;
