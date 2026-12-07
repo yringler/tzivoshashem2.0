@@ -592,10 +592,16 @@ match:  normalised mission name (lower-cased, punctuation and nikud stripped), o
 gives:  { he: "נעגל וואסער", en: "Negel Vasser", icon: "washing-cup" }
 ```
 
-- Hebrew labels use the words these children already know from school, including Yiddish ones
-  (נעגל וואסער, קאפיטל). Keep them to one to three words. English is a transliteration or plain English
-  ("Negel Vasser", "Bedtime"), in the Chabad spelling the site itself uses.
-- Section names get entries too.
+- **Hebrew only where it helps a child recognise the mission.** A Hebrew line is given only for Torah,
+  davening and Yiddish terms a child knows best in Hebrew letters (מודה אני, נעגל וואסער, ניגון, תהלים,
+  קבלת שבת), one to three words. Everyday missions (Homework, Bedtime, Rebbe video, Mivtzoim reports) and
+  every question ("How many?") are English only: no modern-Hebrew renderings. English is a
+  transliteration or plain English ("Negel Vasser", "Bedtime"), in the Chabad spelling the site uses.
+- Section names get entries too; they follow the same rule (חנוכה, מבצעים, י"ב פסוקים have Hebrew;
+  Morning, Night, Getting ready for Shabbos do not).
+- **All of the app's own messaging is English only**: buttons, celebrations, errors, the Shabbos screen,
+  the parent area, dates (Sunday · Dec 6, 26 Kislev) and the parsha (Parshas Vayeshev). Ranks show the
+  site's English name.
 - Seed it from the sample week (about 55 distinct fillable items; §7.3 lists them) and extend it as new
   weeks and holidays appear. A dev script should run the glossary over a fetched week and list misses.
 - **Fallback when nothing matches**: show the site's `name` unchanged as the single label, with the
@@ -610,11 +616,9 @@ gives:  { he: "נעגל וואסער", en: "Negel Vasser", icon: "washing-cup" }
 
 ### 5.3 Layout direction
 
-- Interface language modes, set by the parent (default **Hebrew + English**): "עברית + English",
-  "English + עברית" (English large, Hebrew small), "עברית בלבד". The child never has to choose.
-- The page shell is `dir="rtl"` in the Hebrew-first modes and `dir="ltr"` in the English-first mode.
-  The day ribbon then runs right to left (Friday at the right), which is how a Hebrew calendar week
-  reads.
+- The page shell is always `lang="en" dir="ltr"`; the day ribbon runs left to right.
+- One parent setting orders the two lines of a mission name: "Hebrew name first" (default: Hebrew large,
+  English small) or "English name first". A name with no Hebrew line shows its English line large.
 - Build with CSS logical properties (`margin-inline-start`, `inset-inline-end`, `text-align: start`) so
   one stylesheet serves both directions. No `left`/`right` in layout code.
 - Every run of text that comes from the site or from a name is wrapped with `dir="auto"` (or `<bdi>`),
@@ -622,8 +626,7 @@ gives:  { he: "נעגל וואסער", en: "Negel Vasser", icon: "washing-cup" }
 - Hebrew and English labels are always **separate lines**, each with its own `lang` and `dir`, never
   one mixed sentence written by us.
 - Icons that imply direction (back/next arrows, "undo") are mirrored in RTL. Icons of objects are not.
-- Numbers are always Western digits (0–9) in counters and number pads. Hebrew letters are used only for
-  dates and for a quota's Hebrew form when the site gives one.
+- Numbers are always Western digits (0–9), dates included.
 - Set `lang="he"` and `lang="en"` on the respective lines so fonts, hyphenation and screen readers
   behave.
 

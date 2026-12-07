@@ -11,9 +11,9 @@ a.btn{display:block;font-size:20px;padding:16px;border-radius:14px;background:#4
 /** The kids site's look (cream, ink, Rubik, Hebrew title first; design §3.1). Fonts come from the kids site's /fonts. */
 const KIDS_STYLE = `body{font:18px/1.45 Rubik,system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;background:#fff8ec;color:#2d2a4a}
 main{background:#fff;padding:28px;border:3px solid #2d2a4a;border-radius:20px;box-sizing:border-box;width:min(92vw,380px);text-align:center}
-h1{margin:0 0 12px;display:flex;flex-direction:column;gap:2px}h1 .he{font-size:28px;font-weight:700}h1 .en{font-size:16px;font-weight:400;color:#5d5a72}
+h1{margin:0 0 12px;font-size:28px;font-weight:700}
 p{margin:0 0 16px}a.btn{display:flex;flex-direction:column;align-items:center;padding:14px;border:3px solid #2d2a4a;border-radius:20px;background:#ffc83d;color:#2d2a4a;text-decoration:none;min-height:64px;box-sizing:border-box;justify-content:center}
-a.btn .he{font-size:22px;font-weight:700}a.btn .en{font-size:15px}
+a.btn{font-size:22px;font-weight:700}
 a.btn:focus-visible{outline:3px solid #2d2a4a;outline-offset:2px;box-shadow:0 0 0 6px #fff}
 .muted{color:#5d5a72;font-size:15px;margin-top:16px}`;
 
@@ -23,10 +23,8 @@ export const KIDS_PAGE_CSP =
 
 export interface ConfirmPageOptions {
   appName: string;
-  /** 'kids': the kids site's look with a Hebrew title (pass `KIDS_PAGE_CSP` with it). */
+  /** 'kids': the kids site's look (pass `KIDS_PAGE_CSP` with it). */
   theme?: 'default' | 'kids';
-  /** Hebrew app name for the kids theme. */
-  appNameHe?: string;
 }
 
 /**
@@ -41,7 +39,7 @@ export function confirmPage(params: URLSearchParams, opts: ConfirmPageOptions): 
   const cb = params.get('callbackURL');
   if (cb && cb.startsWith('/') && !cb.startsWith('//')) verify.set('callbackURL', cb);
   verify.set('errorCallbackURL', '/?signin=failed');
-  if (opts.theme === 'kids') return kidsConfirm(app, esc(opts.appNameHe ?? ''), ok, verify);
+  if (opts.theme === 'kids') return kidsConfirm(app, ok, verify);
   const body = ok
     ? `<h1>⭐ ${app}</h1><p>Tap to finish signing in on this device.</p>
 <a class="btn" href="/api/auth/magic-link/verify?${esc(verify.toString())}">Sign in</a>
@@ -53,17 +51,16 @@ export function confirmPage(params: URLSearchParams, opts: ConfirmPageOptions): 
 <title>${app} — sign in</title><style>${STYLE}</style></head><body><main>${body}</main></body></html>`;
 }
 
-function kidsConfirm(app: string, appHe: string, ok: boolean, verify: URLSearchParams): string {
-  const title = `<h1>${appHe ? `<span class="he" lang="he" dir="rtl">${appHe}</span>` : ''}<span class="en" lang="en" dir="ltr">${app}</span></h1>`;
-  const btn = (he: string, en: string, href: string): string =>
-    `<a class="btn" href="${href}"><span class="he" lang="he" dir="rtl">${he}</span><span class="en" lang="en" dir="ltr">${en}</span></a>`;
+function kidsConfirm(app: string, ok: boolean, verify: URLSearchParams): string {
+  const title = `<h1>${app}</h1>`;
+  const btn = (text: string, href: string): string => `<a class="btn" href="${href}">${text}</a>`;
   const body = ok
-    ? `${title}<p lang="en" dir="ltr">Tap to finish signing in on this device.</p>
-${btn('התחברו', 'Sign in', `/api/auth/magic-link/verify?${esc(verify.toString())}`)}
-<p class="muted" lang="en" dir="ltr">The link works once and expires 10 minutes after it was sent.</p>`
-    : `${title}<p lang="en" dir="ltr">This sign-in link is incomplete.</p>${btn('קישור חדש', 'Get a new link', '/')}`;
-  return `<!doctype html><html lang="he" dir="rtl"><head><meta charset="utf-8">
+    ? `${title}<p>Tap to finish signing in on this device.</p>
+${btn('Sign in', `/api/auth/magic-link/verify?${esc(verify.toString())}`)}
+<p class="muted">The link works once and expires 10 minutes after it was sent.</p>`
+    : `${title}<p>This sign-in link is incomplete.</p>${btn('Get a new link', '/')}`;
+  return `<!doctype html><html lang="en" dir="ltr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<title>${appHe ? `${appHe} · ` : ''}${app}</title><link rel="stylesheet" href="/fonts/fonts.css"><style>${KIDS_STYLE}</style></head><body><main>${body}</main></body></html>`;
+<title>${app}</title><link rel="stylesheet" href="/fonts/fonts.css"><style>${KIDS_STYLE}</style></head><body><main>${body}</main></body></html>`;
 }

@@ -33,17 +33,7 @@ export function ShabbosLock(props: { kind: 'shabbos' | 'yomtov' }) {
       <div class="shabbos-candles">
         <Icon name="candles" state="done" size={120} />
       </div>
-      <h1 class="shabbos-title">
-        <span lang="he" dir="rtl" class="label__he">
-          {shabbos ? S.goodShabbos.he : S.goodYomTov.he}
-        </span>
-        <span lang="he" dir="rtl" class="label__he">
-          {shabbos ? S.gutShabbos.he : S.gutYomTov.he}
-        </span>
-        <span lang="en" dir="ltr" class="label__en">
-          {shabbos ? S.goodShabbos.en : S.goodYomTov.en}
-        </span>
-      </h1>
+      <Label t={shabbos ? S.goodShabbos : S.goodYomTov} tag="h1" class="shabbos-title" />
       <Label t={shabbos ? S.seeYouShabbos : S.seeYouYomTov} />
     </main>
   );

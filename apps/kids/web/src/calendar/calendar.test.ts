@@ -1,22 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { cityForTz, padMinutesFor } from './cities.js';
-import { englishDate, englishWeekday, hebrewDate, hebrewDayOfMonth, weekdayLetter, weekdayNameHe } from './hebrew.js';
+import { dayOfMonth, englishDate, englishWeekday, jewishDate, parshaOfWeek, weekdayShort } from './hebrew.js';
 import { lockState } from './shabbos.js';
 
 const NY = cityForTz('America/New_York');
 const JLM = cityForTz('Asia/Jerusalem');
 const at = (iso: string) => new Date(iso);
 
-describe('Hebrew labels', () => {
+describe('Day labels', () => {
   it('2026-12-06 is Sunday 26 Kislev', () => {
-    expect(weekdayLetter(2461381)).toBe('א');
-    expect(weekdayNameHe(2461381)).toBe('יום ראשון');
-    expect(weekdayNameHe(2461379)).toBe('ערב שבת');
-    expect(weekdayNameHe(2461380)).toBe('שבת קודש');
-    expect(hebrewDayOfMonth(2461381)).toBe('כ״ו');
-    expect(hebrewDate(2461381)).toBe('כ״ו כסלו');
+    expect(weekdayShort(2461381)).toBe('Sun');
+    expect(weekdayShort(2461380)).toBe('Sat');
+    expect(dayOfMonth(2461381)).toBe(6);
+    expect(jewishDate(2461381)).toBe('26 Kislev');
     expect(englishWeekday(2461381)).toBe('Sunday');
     expect(englishDate(2461381)).toBe('Dec 6');
+  });
+  it('parsha in English', () => {
+    expect(parshaOfWeek(2461379)).toBe('Vayeshev');
   });
 });
 

@@ -3,19 +3,17 @@ import { S, numberWords } from './strings.js';
 
 describe('numberWords', () => {
   it('English', () => {
-    expect(numberWords(47, 'en')).toBe('forty-seven');
-    expect(numberWords(11, 'en')).toBe('eleven');
-    expect(numberWords(90, 'en')).toBe('ninety');
-  });
-  it('Hebrew', () => {
-    expect(numberWords(47, 'he')).toBe('ארבעים ושבע');
-    expect(numberWords(12, 'he')).toBe('שתים עשרה');
-    expect(numberWords(30, 'he')).toBe('שלושים');
+    expect(numberWords(47)).toBe('forty-seven');
+    expect(numberWords(11)).toBe('eleven');
+    expect(numberWords(90)).toBe('ninety');
   });
   it('rejects out of range', () => {
-    expect(() => numberWords(100, 'en')).toThrow();
+    expect(() => numberWords(100)).toThrow();
   });
-  it('every string has at least one language', () => {
-    for (const [k, v] of Object.entries(S)) expect(v.he || v.en, k).toBeTruthy();
+  it('every UI string is English only (Hebrew belongs to mission names in the glossary)', () => {
+    for (const [k, v] of Object.entries(S)) {
+      expect(v.en, k).toBeTruthy();
+      expect(v.he, k).toBe('');
+    }
   });
 });

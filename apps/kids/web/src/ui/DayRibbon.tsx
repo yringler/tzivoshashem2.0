@@ -1,10 +1,10 @@
 /** The continuous day strip over the window (design §4.2). */
 import { useEffect, useRef } from 'preact/hooks';
-import { englishDate, englishWeekday, hebrewDate, hebrewDayOfMonth, parshaOfWeek, stripNikud, weekdayLetter, weekdayNameHe } from '../calendar/hebrew.js';
+import { dayOfMonth, englishDate, englishWeekday, parshaOfWeek, weekdayShort } from '../calendar/hebrew.js';
 import { S } from '../content/strings.js';
 import { Icon } from '../icons/Icon.js';
 import { type RibbonChip, buildRibbon, progressFraction } from '../model/ribbon.js';
-import { type AppState, dayProgress, moveDay, setDay, useApp, weekKey } from '../store/app.js';
+import { type AppState, dayProgress, moveDay, setDay, useApp } from '../store/app.js';
 import { Label, ariaText } from './bits.js';
 
 function Ring(props: { f: number }) {
@@ -28,10 +28,10 @@ function Chip(props: { c: RibbonChip }) {
   const extra = c.isFuture
     ? S.notYet
     : p
-      ? { he: `${p.done} ${S.starRowOf.he} ${p.total}`, en: `${p.done} ${S.starRowOf.en} ${p.total} done` }
+      ? { he: '', en: `${p.done} ${S.starRowOf.en} ${p.total} done` }
       : null;
   const name = [
-    ariaText({ he: `${weekdayNameHe(c.jdn)} ${hebrewDate(c.jdn)}`, en: `${englishWeekday(c.jdn)} ${englishDate(c.jdn)}` }),
+    `${englishWeekday(c.jdn)} ${englishDate(c.jdn)}`,
     c.isToday ? ariaText(S.today) : '',
     extra ? ariaText(extra) : '',
   ]
@@ -39,12 +39,8 @@ function Chip(props: { c: RibbonChip }) {
     .join(', ');
   return (
     <button type="button" class={cls} aria-label={name} aria-current={c.isSelected ? 'date' : undefined} aria-disabled={c.isFuture} onClick={() => setDay(c.jdn)} data-jdn={c.jdn}>
-      <span class="chip__letter" lang="he">
-        {weekdayLetter(c.jdn)}
-      </span>
-      <span class="chip__date" lang="he">
-        {hebrewDayOfMonth(c.jdn)}
-      </span>
+      <span class="chip__letter">{weekdayShort(c.jdn)}</span>
+      <span class="chip__date">{dayOfMonth(c.jdn)}</span>
       <span class="chip__mark">
         {c.isFuture ? <Icon name="lock-small" size={20} state="locked" /> : c.isShabbos ? <Icon name="candles" size={22} state={c.progress && c.progress.done ? 'done' : 'empty'} /> : <Ring f={progressFraction(c.progress)} />}
       </span>
@@ -56,14 +52,9 @@ function Chip(props: { c: RibbonChip }) {
 export function DayRibbon() {
   const weeks = useApp((s: AppState) => {
     const childId = s.childId ?? 0;
-    return JSON.stringify(
-      buildRibbon(s.window, s.dayJdn, (jdn) => dayProgress(s, childId, jdn)).map((w) => ({
-        ...w,
-        parsha: s.weeks[weekKey(childId, w.weekStartJdn)]?.week?.parsha ?? null,
-      })),
-    );
+    return JSON.stringify(buildRibbon(s.window, s.dayJdn, (jdn) => dayProgress(s, childId, jdn)));
   });
-  const list = JSON.parse(weeks) as (ReturnType<typeof buildRibbon>[number] & { parsha: string | null })[];
+  const list = JSON.parse(weeks) as ReturnType<typeof buildRibbon>;
   const strip = useRef<HTMLDivElement>(null);
   const selected = useApp((s) => s.dayJdn);
   const first = useRef(true);
@@ -88,9 +79,9 @@ export function DayRibbon() {
         </span>
         {list.map((w) => (
           <div class={`ribbon__week ${w.position > 0 ? 'is-past-week' : ''}`} key={w.weekStartJdn}>
-            {/* The current week's parsha is in the label above; past weeks name theirs (hebcal until the site answers). */}
+            {/* The current week's parsha is in the label above; past weeks name theirs. */}
             <div class="ribbon__parsha" aria-hidden="true">
-              {w.position > 0 ? <bdi dir="auto">{w.parsha ? stripNikud(w.parsha) : (parshaOfWeek(w.weekStartJdn)?.he ?? '')}</bdi> : null}
+              {w.position > 0 ? (parshaOfWeek(w.weekStartJdn) ?? '') : null}
             </div>
             <div class="ribbon__days">
               {w.chips.map((c) => (
