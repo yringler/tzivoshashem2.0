@@ -78,6 +78,20 @@ describe('auth required', () => {
     expect(line).not.toMatch(/Domain=/i);
   });
 
+  test('/auth/confirm is the kids-styled page (Hebrew title, sign-in button, no script)', async () => {
+    const h = harness();
+    const app = createKidsApp(h.deps());
+    const res = await app.fetch(new Request(`${ORIGIN}/auth/confirm?token=abcdefgh12345678&callbackURL=/`), makeEnv());
+    expect(res.status).toBe(200);
+    const body = await res.text();
+    expect(body).toContain('המשימות שלי');
+    expect(body).toContain('התחברו');
+    expect(body).toContain('/api/auth/magic-link/verify?token=abcdefgh12345678');
+    expect(body).not.toMatch(/<script/i);
+    expect(res.headers.get('Content-Security-Policy')).toContain("font-src 'self'");
+    expect(res.headers.get('Content-Security-Policy')).not.toContain('script-src');
+  });
+
   test('magic-link requests share the per-email limit (5/hour)', async () => {
     const h = harness();
     const app = createKidsApp(h.deps());

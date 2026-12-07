@@ -1,7 +1,7 @@
 /** On-screen number pad: big keys, digits only, at most 3 digits, Western digits (design §3.6 D). */
 import { S } from '../content/strings.js';
 import { Icon } from '../icons/Icon.js';
-import { Label } from './bits.js';
+import { Label, ariaText } from './bits.js';
 
 export function NumberPad(props: { value: string; onChange: (v: string) => void; onOk: () => void; maxDigits?: number }) {
   const max = props.maxDigits ?? 3;
@@ -21,13 +21,13 @@ export function NumberPad(props: { value: string; onChange: (v: string) => void;
             {k}
           </button>
         ))}
-        <button type="button" class="pad__key" aria-label="backspace" onClick={() => props.onChange(props.value.slice(0, -1))}>
+        <button type="button" class="pad__key" aria-label={ariaText(S.backspace)} onClick={() => props.onChange(props.value.slice(0, -1))}>
           <Icon name="backspace" size={36} />
         </button>
         <button type="button" class="pad__key" onClick={() => press('0')}>
           0
         </button>
-        <button type="button" class="pad__key pad__ok" aria-label={S.okButton.en} onClick={props.onOk}>
+        <button type="button" class="pad__key pad__ok" aria-label={ariaText(S.okButton)} onClick={props.onOk}>
           <Icon name="ok" state="done" size={44} />
         </button>
       </div>

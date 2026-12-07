@@ -1,23 +1,31 @@
 /** Sheets and cards over the child screens: help bubble, number pad, celebrations, award cards, etc. */
 import { useEffect, useState } from 'preact/hooks';
-import { hebrewDayOfMonth, weekdayLetter } from '../calendar/hebrew.js';
-import type { Bilingual } from '../content/glossary.js';
+import { hebrewDayOfMonth, stripNikud, weekdayLetter } from '../calendar/hebrew.js';
+import { type Bilingual, lookupPossuk, lookupRank } from '../content/glossary.js';
 import { S } from '../content/strings.js';
 import { Icon } from '../icons/Icon.js';
 import { dailyTile } from '../model/dayItems.js';
 import { parsePesukim, type PossukPart } from '../model/pesukim.js';
 import { pesukimItems } from '../model/weekItems.js';
 import { type Overlay, closeOverlay, confirmThatMany, stateOfTile, submitPad, syncState, tapTile, useApp, valueOfTile, weekKey } from '../store/app.js';
-import { BigButton, ItemName, Label, Sheet, SiteText, itemLabel } from './bits.js';
+import { BigButton, ItemName, Label, Sheet, SiteText, ariaText, itemLabel, syncView, useModalFocus } from './bits.js';
 import { NumberPad, QuotaBar } from './NumberPad.js';
+
+const sameText = (a: string, b: string): boolean => {
+  const n = (x: string) => stripNikud(x).normalize('NFKC').replace(/[\s\-־'"׳״.]+/g, '').toLowerCase();
+  return n(a) === n(b);
+};
 
 function HelpBubble(props: { o: Extract<Overlay, { kind: 'help' }> }) {
   const label = itemLabel(props.o.tile.item);
+  const site = props.o.tile.item.name;
+  // The site's own name, small, only when it says something the two labels above do not.
+  const showSite = label.kind === 'glossary' && !sameText(site, label.he) && !sameText(site, label.en);
   return (
-    <Sheet class="help" label={S.help.en}>
+    <Sheet class="help" label={ariaText(S.help)}>
       <Icon name={label.icon} state="done" size={112} />
       <ItemName label={label} class="help__name" />
-      {label.kind === 'glossary' ? <SiteText text={props.o.tile.item.name} class="muted help__site" /> : null}
+      {showSite ? <SiteText text={site} class="muted help__site" /> : null}
       <p class="help__text">
         <SiteText text={props.o.tile.item.description || props.o.tile.item.name} />
       </p>
@@ -57,6 +65,7 @@ function PadSheet(props: { o: Extract<Overlay, { kind: 'pad' }> }) {
         </span>
       </div>
       {quota ? <QuotaBar value={shown} amount={quota.amount} /> : null}
+      {t.value ? <Label t={{ he: `${S.savedNow.he}: ${t.value}`, en: `${S.savedNow.en}: ${t.value}` }} class="pad__saved" /> : null}
       {asked ? (
         <div class="confirm">
           <Label t={S.thatMany} tag="h3" />
@@ -111,8 +120,9 @@ function Falling() {
 
 function DayDone(props: { o: Extract<Overlay, { kind: 'dayDone' }> }) {
   const child = useApp((s) => s.children?.find((c) => c.id === s.childId) ?? null);
+  const ref = useModalFocus(closeOverlay);
   return (
-    <div class="celebrate" role="dialog" aria-modal="true" onClick={closeOverlay}>
+    <div class="celebrate" role="dialog" aria-modal="true" aria-label={ariaText(S.greatJob)} tabIndex={-1} ref={ref} onClick={closeOverlay}>
       <Falling />
       <div class="celebrate__card">
         <Icon name="star-big" state="done" size={128} class="celebrate__star" />
@@ -158,16 +168,15 @@ function DayDone(props: { o: Extract<Overlay, { kind: 'dayDone' }> }) {
 }
 
 function AwardCard(props: { kind: 'medal' | 'rank'; rank?: string | null }) {
+  const ref = useModalFocus(closeOverlay);
   return (
-    <div class="celebrate" role="dialog" aria-modal="true" onClick={closeOverlay}>
+    <div class="celebrate" role="dialog" aria-modal="true" aria-label={ariaText(props.kind === 'medal' ? S.medalAwarded : S.promoted)} tabIndex={-1} ref={ref} onClick={closeOverlay}>
       <Falling />
       <div class="celebrate__card">
         <Icon name={props.kind === 'medal' ? 'medal' : 'rank-chevrons'} state="done" size={128} class="celebrate__star" />
         <Label t={props.kind === 'medal' ? S.medalAwarded : S.promoted} tag="h2" />
         {props.kind === 'rank' && props.rank ? (
-          <p class="award__rank">
-            <bdi dir="auto">{props.rank}</bdi>
-          </p>
+          <p class="award__rank">{lookupRank(props.rank) ? <Label t={lookupRank(props.rank) ?? { he: '', en: '' }} /> : <bdi dir="auto">{props.rank}</bdi>}</p>
         ) : null}
         <BigButton onClick={closeOverlay} t={S.next} icon="next" />
       </div>
@@ -181,7 +190,7 @@ function SavedBubble() {
     return () => clearTimeout(t);
   }, []);
   return (
-    <Sheet class="bubble" label={S.savedAskParent.en}>
+    <Sheet class="bubble" label={ariaText(S.savedAskParent)}>
       <Icon name="grown-up" state="done" size={56} />
       <Label t={S.savedAskParent} />
     </Sheet>
@@ -244,15 +253,19 @@ function PesukimSheet(props: { o: Extract<Overlay, { kind: 'pesukim' }> }) {
   const items = pesukimItems(week);
   const parsed = parsePesukim(items);
   return (
-    <Sheet class="pesukim" label={S.myPesukim.en}>
+    <Sheet class="pesukim" label={ariaText(S.myPesukim)}>
       <Label t={S.myPesukim} tag="h2" />
       {parsed ? (
         <ul class="pesukim__list">
           {parsed.map((p) => (
             <li key={p.name} class="possuk">
-              <bdi dir="auto" class="possuk__name">
-                {p.name}
-              </bdi>
+              {lookupPossuk(p.name) ? (
+                <Label t={lookupPossuk(p.name) ?? { he: '', en: p.name }} class="possuk__name" />
+              ) : (
+                <bdi dir="auto" class="possuk__name">
+                  {p.name}
+                </bdi>
+              )}
               <span class="possuk__stars">
                 {(['words', 'translation', 'explanation'] as const).map((part) => (
                   <span key={part} class={`possuk__part ${p.parts[part] ? 'is-done' : ''}`} title={PART_LABEL[part].en}>
@@ -278,10 +291,9 @@ function PesukimSheet(props: { o: Extract<Overlay, { kind: 'pesukim' }> }) {
 
 function SyncSheet() {
   const st = useApp(syncState);
-  const t = st === 'ok' ? S.syncOk : st === 'sending' ? S.syncSending : st === 'waiting' ? S.syncWaiting : S.syncOff;
-  const icon = st === 'ok' ? 'cloud-ok' : st === 'sending' ? 'cloud-sending' : st === 'waiting' ? 'cloud-waiting' : 'cloud-off';
+  const { icon, text: t } = syncView(st);
   return (
-    <Sheet class="bubble" label={t.en}>
+    <Sheet class="bubble" label={ariaText(t)}>
       <Icon name={icon} state="done" size={96} />
       <Label t={t} tag="h2" />
       {st === 'off' ? <Label t={S.keepSafe} /> : null}
@@ -291,7 +303,7 @@ function SyncSheet() {
 
 function NoInternet() {
   return (
-    <Sheet class="bubble" label={S.noInternet.en}>
+    <Sheet class="bubble" label={ariaText(S.noInternet)}>
       <Icon name="cloud-off" state="done" size={96} />
       <Label t={S.noInternet} tag="h2" />
       <Label t={S.keepSafe} />

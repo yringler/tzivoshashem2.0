@@ -32,8 +32,7 @@ export const S = {
   // header / tabs
   dayTab: { he: 'היום', en: 'Day' },
   weekTab: { he: 'השבוע', en: 'Week' },
-  mute: { he: 'השתק', en: 'Sound off' },
-  unmute: { he: 'קול', en: 'Sound on' },
+  sound: { he: 'צליל', en: 'Sound' },
   help: { he: 'עזרה', en: 'Help' },
   switchChild: { he: 'החלף ילד', en: 'Switch child' },
   // day view
@@ -56,6 +55,11 @@ export const S = {
   saved: { he: 'נשמר', en: 'Saved' },
   tryAgain: { he: 'נסה שוב', en: 'Try again' },
   savedAskParent: { he: 'כבר נשמר', en: 'Saved! Ask a parent to change it.' },
+  less: { he: 'פחות', en: 'less' },
+  more: { he: 'יותר', en: 'more' },
+  backspace: { he: 'מחק', en: 'Delete' },
+  savedNow: { he: 'כבר נשמר', en: 'Saved' },
+  starRowOf: { he: 'מתוך', en: 'of' },
   howManyTimes: { he: 'כמה פעמים?', en: 'How many times?' },
   thatMany: { he: 'וואו!', en: 'That many?' },
   yes: { he: 'כן', en: 'Yes' },
@@ -96,6 +100,7 @@ export const S = {
   syncSending: { he: 'שולח…', en: 'Sending…' },
   syncWaiting: { he: 'מחכה לשלוח', en: 'Waiting to send' },
   syncOff: { he: 'אין חיבור', en: 'Offline: saved on this device' },
+  syncProblem: { he: 'משהו לא נשמר', en: "Something didn't save. Tap the orange tiles." },
   // Shabbos
   goodShabbos: { he: 'שבת שלום!', en: 'Good Shabbos!' },
   gutShabbos: { he: 'גוט שבת!', en: '' },
@@ -115,7 +120,6 @@ export const S = {
   langHeEn: { he: 'עברית + English', en: 'Hebrew first' },
   langEnHe: { he: 'English + עברית', en: 'English first' },
   langHe: { he: 'עברית בלבד', en: 'Hebrew only' },
-  sound: { he: 'קול', en: 'Sound' },
   soundOnOff: { he: 'קול פועל', en: 'Sound on by default' },
   officialSite: { he: 'tzivoshashem.com', en: 'Open tzivoshashem.com to fix a mistake (un-tick or lower a number)' },
   sheetsApp: { he: '', en: 'Paper sheets app: connect, disconnect or delete the account' },
@@ -123,7 +127,7 @@ export const S = {
   noErrors: { he: '', en: 'No problems so far.' },
   shabbosNote: {
     he: '',
-    en: 'The Shabbos and Yom Tov screen is a courtesy, not a halachic safeguard. Times use a representative city for this device’s time zone, with 30 minutes extra at each end.',
+    en: 'The Shabbos and Yom Tov screen is a courtesy, not a halachic safeguard. Times use a representative city for this device’s time zone, with 30 minutes extra at each end (90 minutes when the time zone is not one the app knows).',
   },
   privacyNote: {
     he: '',

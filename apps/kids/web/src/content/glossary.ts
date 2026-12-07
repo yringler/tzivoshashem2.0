@@ -222,3 +222,62 @@ export function lookupSection(name: string): SectionLabel {
   const text = name.trim();
   return { kind: 'fallback', text, dir: textDir(text), icon: 'section-generic', accent: 'plain', hidden: false };
 }
+
+// ───────────── Pesukim and ranks (Hebrew large, the site's English small) ─────────────
+
+/**
+ * The Rebbe's 12 Pesukim (and Veshinantam), keyed by the first word(s) of the site's transliteration. The Hebrew
+ * opening words are a proposal for review with the rest of the glossary.
+ */
+const PESUKIM: readonly (readonly [string, string])[] = [
+  ['torah', 'תורה צוה'],
+  ['shema', 'שמע ישראל'],
+  ['bechol', 'בכל דור ודור'],
+  ['bereishis', 'בראשית ברא'],
+  ['veshinantam', 'ושננתם'],
+  ['yagati', 'יגעתי'],
+  ['yagata', 'יגעתי'],
+  ['ki karov', 'כי קרוב'],
+  ['vehinei', 'והנה ה׳ נצב'],
+  ['hinei', 'והנה ה׳ נצב'],
+  ['veahavta', 'ואהבת לרעך'],
+  ['ach', 'אך צדיקים'],
+  ['al tira', 'אל תירא'],
+  ['utzu', 'עוצו עצה'],
+  ['vead', 'ועד זקנה'],
+  ['ad ziknah', 'ועד זקנה'],
+];
+
+/** A possuk name from the site → Hebrew + the site's English (null when unknown: show the site's text). */
+export function lookupPossuk(name: string): Bilingual | null {
+  const k = normalise(name);
+  const hit = PESUKIM.find(([p]) => k === p || k.startsWith(`${p} `));
+  return hit ? { he: hit[1], en: name.trim() } : null;
+}
+
+/** Tzivos Hashem ranks (the site's English) → the IDF Hebrew rank names. */
+const RANKS: Readonly<Record<string, string>> = {
+  private: 'טוראי',
+  'private first class': 'טוראי ראשון',
+  corporal: 'רב טוראי',
+  sergeant: 'סמל',
+  'staff sergeant': 'סמל ראשון',
+  'sergeant major': 'רב סמל',
+  'second lieutenant': 'סגן משנה',
+  'first lieutenant': 'סגן',
+  lieutenant: 'סגן',
+  captain: 'סרן',
+  major: 'רב סרן',
+  'lieutenant colonel': 'סגן אלוף',
+  colonel: 'אלוף משנה',
+  'brigadier general': 'תת אלוף',
+  'major general': 'אלוף',
+  'lieutenant general': 'רב אלוף',
+  general: 'רב אלוף',
+};
+
+export function lookupRank(name: string | null): Bilingual | null {
+  if (!name) return null;
+  const he = RANKS[normalise(name)];
+  return he ? { he, en: name.trim() } : null;
+}

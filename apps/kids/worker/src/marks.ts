@@ -2,7 +2,7 @@
  * POST /api/marks: validate → rate limits → per-child lock → ownership + window → live page → additive plan →
  * throttled writes → one updateMedalsRanks → re-fetch → verify (docs/KIDS_APP_PLAN.md §2.5).
  */
-import type { TzivosHashemClient } from '@th/core/client';
+import { WriteRefusedError, type TzivosHashemClient } from '@th/core/client';
 import { kidsWindow, planKidsMarks, verifyKidsMarks, isWeekInWindow, type AdditiveOp } from '@th/core/kids';
 import type { MissionWeek, UpdateMedalsRanksResponse } from '@th/core/types';
 import type { SessionUser } from '@th/server/auth';
@@ -22,6 +22,8 @@ export interface AppliedOp {
   i: number;
   op: AdditiveOp;
   ok: boolean;
+  /** Not ok because the site explicitly answered `false` (a refusal), not because of an error page or the network. */
+  refused: boolean;
 }
 
 /**
@@ -43,10 +45,10 @@ export async function applyAdditive(client: TzivosHashemClient, ops: readonly { 
           await client.setNumber(op.childId, op.taskId, op.jdn, op.value);
           break;
       }
-      out.push({ i, op, ok: true });
+      out.push({ i, op, ok: true, refused: false });
     } catch (e) {
       log(`kids write failed (${op.op}): ${(e instanceof Error ? e.message : String(e)).slice(0, 120)}`);
-      out.push({ i, op, ok: false });
+      out.push({ i, op, ok: false, refused: e instanceof WriteRefusedError });
     }
   }
   return out;
@@ -58,7 +60,6 @@ export async function handleMarks(rt: KidsRuntime, req: Request, env: Env, user:
   const body = parseMarksRequest(await readJson(req, KIDS_LIMITS.maxMarksBodyBytes));
 
   await enforceRate(env.DB, 'kidsFlush', user.id, KIDS_RATE.kidsFlush, nowMs, 'saves');
-  await enforceRate(env.DB, 'kidsMarks', user.id, KIDS_RATE.kidsMarks, nowMs, 'missions marked today', body.marks.length);
 
   const release = rt.locks.tryAcquire(user.id, body.childId);
   if (!release) {
@@ -70,7 +71,7 @@ export async function handleMarks(rt: KidsRuntime, req: Request, env: Env, user:
     const window = kidsWindow(today.todayJdn);
     if (!isWeekInWindow(body.weekStartJdn, window)) throw kidsError(403, 'outside_window', 'This week can no longer be changed here.');
 
-    const live = await fetchLiveWeek(sessions, env, user, body.childId, body.weekStartJdn);
+    const live = await fetchLiveWeek(sessions, env, user, body.childId, body.weekStartJdn, deps.log);
     const noAwards: Awards = { medal: false, rank: null };
 
     if (rt.closed.isClosed(user.id, body.childId, body.weekStartJdn, nowMs)) {
@@ -91,6 +92,9 @@ export async function handleMarks(rt: KidsRuntime, req: Request, env: Env, user:
       }
     }
     const toWrite = verdicts.flatMap((v) => (v.status === 'write' ? [{ i: v.i, op: v.op }] : []));
+    // The daily quota is charged only for real writes, after the busy, ownership and window checks, so retries of a
+    // busy batch and marks that are already there do not use it up.
+    if (toWrite.length > 0) await enforceRate(env.DB, 'kidsMarks', user.id, KIDS_RATE.kidsMarks, nowMs, 'missions marked today', toWrite.length);
 
     let applied: AppliedOp[] = [];
     let after: MissionWeek = live;
@@ -106,16 +110,30 @@ export async function handleMarks(rt: KidsRuntime, req: Request, env: Env, user:
           medals = null; // no award; the marks themselves are what matter
         }
       }
-      after = await fetchLiveWeek(sessions, env, user, body.childId, body.weekStartJdn);
+      after = await fetchLiveWeek(sessions, env, user, body.childId, body.weekStartJdn, deps.log);
       verified = verifyKidsMarks(after, applied.filter((a) => a.ok));
+      // add_mark overwrites, so two isolates racing on one number could lower it (FlushLocks is per isolate). If the
+      // page shows a number that another write changed to below ours (above what we read, below what we wrote), raise
+      // it back once (still additive: never below what we sent). A write the site simply did not keep is left alone.
+      const lowered = applied.filter((a) => a.ok && !verified.has(a.i) && overwrittenLower(live, after, a.op));
+      if (lowered.length > 0) {
+        deps.log(`kids marks: ${lowered.length} number(s) lower than written after the batch; rewriting once`);
+        await applyAdditive(client, lowered, deps.log);
+        after = await fetchLiveWeek(sessions, env, user, body.childId, body.weekStartJdn, deps.log);
+        verified = verifyKidsMarks(after, applied.filter((a) => a.ok));
+      }
     }
 
-    // A past week where nothing that was tried stuck: the official site has closed it. A current-week failure never closes a week.
+    // A past week where the site answered every write (refused it, or accepted it without keeping it) and none stuck:
+    // the official site has closed it. A write that simply errored (an error page, a dropped connection) says nothing
+    // about the week, so any such error keeps it open: those marks come back 'failed' and the client retries. A
+    // current-week failure never closes a week.
     let open = true;
-    if (body.weekStartJdn < window.currentWeekStartJdn && applied.length > 0 && verified.size === 0) {
+    const answered = applied.filter((a) => a.ok || a.refused);
+    if (body.weekStartJdn < window.currentWeekStartJdn && answered.length > 0 && answered.length === applied.length && verified.size === 0) {
       rt.closed.close(user.id, body.childId, body.weekStartJdn, nowMs);
       open = false;
-      deps.log(`kids marks: past week ${body.weekStartJdn} refused all ${applied.length} writes; marked closed`);
+      deps.log(`kids marks: past week ${body.weekStartJdn} kept none of ${applied.length} writes; marked closed`);
     }
 
     const okByI = new Map(applied.map((a) => [a.i, a.ok]));
@@ -152,6 +170,27 @@ async function awardsFrom(rt: KidsRuntime, env: Env, user: SessionUser, childId:
 }
 
 const jsonOk = (data: MarksResponse): Response => json(data);
+
+/** Value of a number control on a page (null when the page has no such control). */
+function numberOn(week: MissionWeek, taskId: number, jdn: number): number | null {
+  for (const m of week.missions) {
+    if (m.kind === 'daily') {
+      const c = m.cells.find((x) => x.state === 'number' && x.taskId === taskId && x.jdn === jdn);
+      if (c && c.state === 'number') return c.value ?? 0;
+      continue;
+    }
+    if (m.kind === 'weeklyNumber' && m.taskId === taskId) return m.value ?? 0;
+  }
+  return null;
+}
+
+/** A number another write changed after we read it, to something below the value we wrote (a concurrent lower write won). */
+function overwrittenLower(live: MissionWeek, after: MissionWeek, op: AdditiveOp): boolean {
+  if (op.op !== 'setNumber') return false;
+  const before = numberOn(live, op.taskId, op.jdn);
+  const now = numberOn(after, op.taskId, op.jdn);
+  return before !== null && now !== null && now > before && now < op.value;
+}
 
 /** missionKey is only a diagnostic cross-check: true when the key names the control the taskId found. */
 function keyMatches(live: MissionWeek, missionKey: string, taskId: number): boolean {

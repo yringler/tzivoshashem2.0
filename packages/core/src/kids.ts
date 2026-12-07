@@ -103,7 +103,8 @@ export function itemWritable(m: WeeklyCheckboxMission | WeeklyNumberMission, wee
     (ctx.open ?? true) &&
     isWeekInWindow(weekStartJdn, ctx.window) &&
     !isWeeklyReadOnly(m) &&
-    isWeeklyActive(m, weekStartJdn, ctx.todayJdn)
+    isWeeklyActive(m, weekStartJdn, ctx.todayJdn) &&
+    m.jdn <= ctx.todayJdn
   );
 }
 
@@ -182,6 +183,8 @@ export function planKidsMarks(live: MissionWeek, marks: readonly KidsMarkInput[]
     seen.add(key);
     if (isWeeklyReadOnly(m)) return reject('read_only');
     if (!isWeeklyActive(m, live.weekStartJdn, ctx.todayJdn)) return reject('inactive');
+    // A weekly item is written for its own day (e.g. Shabbos-bound items for Saturday): never a future day.
+    if (m.jdn > ctx.todayJdn) return reject('future');
     if (ctx.open === false) return reject('week_closed');
     if (m.kind === 'weeklyCheckbox') {
       if (m.checked) return { i, status: 'already' };

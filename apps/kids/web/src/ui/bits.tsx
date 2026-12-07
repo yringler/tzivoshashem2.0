@@ -6,7 +6,7 @@ import { S } from '../content/strings.js';
 import type { KidChild, KidsItem } from '../contract.js';
 import { Icon } from '../icons/Icon.js';
 import { CHILD_COLOURS } from '../prefs.js';
-import { closeOverlay, goPicker, openParentGate, setTab, store, syncState, toggleMute, useApp } from '../store/app.js';
+import { type SyncState, closeOverlay, goPicker, openParentGate, setTab, store, syncState, toast, toggleMute, useApp } from '../store/app.js';
 
 /** Hebrew line + English line, each with its own lang/dir; order and size come from CSS (design §5.3). */
 export function Label(props: { t: Bilingual; class?: string; tag?: 'div' | 'span' | 'p' | 'h1' | 'h2' | 'h3' }) {
@@ -27,6 +27,11 @@ export function Label(props: { t: Bilingual; class?: string; tag?: 'div' | 'span
   );
 }
 
+/** One accessible name from a bilingual string: Hebrew, then English (the page is lang=he; both are useful). */
+export function ariaText(t: Bilingual): string {
+  return [t.he, t.en].filter(Boolean).join(' · ');
+}
+
 /** Site text (names, descriptions, parsha) always goes through <bdi dir="auto">. */
 export function SiteText(props: { text: string; class?: string }) {
   return (
@@ -38,6 +43,11 @@ export function SiteText(props: { text: string; class?: string }) {
 
 export function itemLabel(item: KidsItem): ItemLabel {
   return lookupItem(item.name, item.campaign);
+}
+
+/** Plain bilingual text of an item label (fallback names have only the site's text). */
+export function itemText(l: ItemLabel): Bilingual {
+  return l.kind === 'glossary' ? { he: l.he, en: l.en } : { he: l.text, en: '' };
 }
 
 export function ItemName(props: { label: ItemLabel; class?: string }) {
@@ -96,12 +106,21 @@ export function ChildName(props: { child: KidChild }) {
   return <Label t={{ he: c.firstHe, en: c.first }} class="child-name" />;
 }
 
+const SYNC_VIEW: Record<SyncState, { icon: string; text: Bilingual }> = {
+  ok: { icon: 'cloud-ok', text: S.syncOk },
+  sending: { icon: 'cloud-sending', text: S.syncSending },
+  waiting: { icon: 'cloud-waiting', text: S.syncWaiting },
+  problem: { icon: 'cloud-problem', text: S.syncProblem },
+  off: { icon: 'cloud-off', text: S.syncOff },
+};
+
+export const syncView = (st: SyncState): { icon: string; text: Bilingual } => SYNC_VIEW[st];
+
 export function SyncCloud() {
   const st = useApp(syncState);
-  const icon = st === 'ok' ? 'cloud-ok' : st === 'sending' ? 'cloud-sending' : st === 'waiting' ? 'cloud-waiting' : 'cloud-off';
-  const text = st === 'ok' ? S.syncOk : st === 'sending' ? S.syncSending : st === 'waiting' ? S.syncWaiting : S.syncOff;
+  const { icon, text } = syncView(st);
   return (
-    <button type="button" class={`icon-btn cloud cloud--${st}`} aria-label={text.en} onClick={() => store.setState({ overlay: { kind: 'sync' } })}>
+    <button type="button" class={`icon-btn cloud cloud--${st}`} aria-label={ariaText(text)} onClick={() => store.setState({ overlay: { kind: 'sync' } })}>
       <Icon name={icon} state="done" size={44} />
     </button>
   );
@@ -114,13 +133,13 @@ export function Header() {
   if (!child) return null;
   return (
     <header class="app-header" style={{ '--child': childColour(child.id) }}>
-      <button type="button" class="header-child" onClick={many ? goPicker : undefined} disabled={!many} aria-label={many ? S.switchChild.en : undefined}>
+      <button type="button" class="header-child" onClick={many ? goPicker : undefined} disabled={!many} aria-label={many ? ariaText(S.switchChild) : undefined}>
         <Avatar child={child} />
         <ChildName child={child} />
       </button>
       <span class="header-tools">
         <SyncCloud />
-        <button type="button" class="icon-btn" aria-label={muted ? S.unmute.en : S.mute.en} aria-pressed={muted} onClick={toggleMute}>
+        <button type="button" class="icon-btn" aria-label={ariaText(S.sound)} aria-pressed={!muted} onClick={toggleMute}>
           <Icon name={muted ? 'sound-off' : 'sound-on'} state="done" size={40} />
         </button>
         <ParentLock small />
@@ -141,7 +160,7 @@ export function ParentLock(props: { small?: boolean }) {
     <button
       type="button"
       class={`icon-btn parent-lock ${props.small ? 'is-small' : ''}`}
-      aria-label={S.holdForGrownUps.en}
+      aria-label={ariaText(S.holdForGrownUps)}
       title={S.holdForGrownUps.en}
       onPointerDown={(e) => {
         (e.currentTarget as HTMLElement).classList.add('is-holding');
@@ -153,20 +172,36 @@ export function ParentLock(props: { small?: boolean }) {
       }}
       onPointerUp={(e) => {
         (e.currentTarget as HTMLElement).classList.remove('is-holding');
+        // Let go early: say how it works (a title never shows on touch).
+        if (timer.current) toast(S.holdForGrownUps);
         cancel();
       }}
       onPointerLeave={(e) => {
         (e.currentTarget as HTMLElement).classList.remove('is-holding');
         cancel();
       }}
+      onPointerCancel={(e) => {
+        (e.currentTarget as HTMLElement).classList.remove('is-holding');
+        cancel();
+      }}
       onContextMenu={(e) => e.preventDefault()}
       onKeyDown={(e) => {
         // Keyboard: hold Enter/Space for 2 s as well (auto-repeat keeps it pressed).
-        if ((e.key === 'Enter' || e.key === ' ') && !timer.current) timer.current = setTimeout(openParentGate, 2000);
+        if ((e.key === 'Enter' || e.key === ' ') && !timer.current) {
+          (e.currentTarget as HTMLElement).classList.add('is-holding');
+          timer.current = setTimeout(() => {
+            timer.current = null;
+            openParentGate();
+          }, 2000);
+        }
       }}
-      onKeyUp={cancel}
+      onKeyUp={(e) => {
+        (e.currentTarget as HTMLElement).classList.remove('is-holding');
+        if (timer.current) toast(S.holdForGrownUps);
+        cancel();
+      }}
     >
-      <Icon name="grown-up" state="done" size={props.small ? 36 : 48} />
+      <Icon name="parent-key" state="done" size={props.small ? 36 : 48} />
     </button>
   );
 }
@@ -197,23 +232,64 @@ export function Toast() {
   );
 }
 
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Keeps keyboard focus inside a modal while it is open and gives it back to whatever opened it on close
+ * (WAI-ARIA dialog pattern). Returns a ref for the dialog element.
+ */
+export function useModalFocus(onEscape: (() => void) | null) {
+  const ref = useRef<HTMLDivElement>(null);
+  const escape = useRef(onEscape);
+  escape.current = onEscape;
+  useEffect(() => {
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    ref.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && escape.current) {
+        escape.current();
+        return;
+      }
+      if (e.key !== 'Tab' || !ref.current) return;
+      const items = [...ref.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null || el === document.activeElement);
+      const first = items[0];
+      const last = items.at(-1);
+      if (!first || !last) {
+        e.preventDefault();
+        ref.current.focus();
+        return;
+      }
+      const active = document.activeElement;
+      const inside = active instanceof Node && ref.current.contains(active);
+      if (e.shiftKey && (active === first || active === ref.current || !inside)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (active === last || !inside)) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+    addEventListener('keydown', onKey);
+    return () => {
+      removeEventListener('keydown', onKey);
+      // Back to the control that opened it (if it is still on the page and nothing else took focus).
+      if (opener && opener.isConnected) setTimeout(() => {
+        if (!document.activeElement || document.activeElement === document.body) opener.focus();
+      }, 0);
+    };
+  }, []);
+  return ref;
+}
+
 /** A modal sheet over the screen; tap outside or the close button to dismiss. */
 export function Sheet(props: { children: ComponentChildren; onClose?: () => void; class?: string; label?: string; noClose?: boolean }) {
   const close = props.onClose ?? closeOverlay;
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    ref.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !props.noClose) close();
-    };
-    addEventListener('keydown', onKey);
-    return () => removeEventListener('keydown', onKey);
-  }, []);
+  const ref = useModalFocus(props.noClose ? null : close);
   return (
     <div class="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && !props.noClose && close()}>
       <div class={`sheet ${props.class ?? ''}`} role="dialog" aria-modal="true" aria-label={props.label} tabIndex={-1} ref={ref}>
         {props.noClose ? null : (
-          <button type="button" class="icon-btn sheet__close" aria-label={S.close.en} onClick={close}>
+          <button type="button" class="icon-btn sheet__close" aria-label={ariaText(S.close)} onClick={close}>
             <Icon name="plus" size={28} class="close-x" />
           </button>
         )}

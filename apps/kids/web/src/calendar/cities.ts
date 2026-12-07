@@ -11,6 +11,8 @@ export interface City {
   tzid: string;
   /** Israel: one day of Yom Tov. */
   il: boolean;
+  /** Not a known city: guessed from the zone's offset, so the lock gets a wider pad. */
+  guessed?: boolean;
 }
 
 const C = (name: string, lat: number, lon: number, elevation: number, tzid: string, il = false): City => ({ name, lat, lon, elevation, tzid, il });
@@ -72,11 +74,57 @@ export const CITIES: readonly City[] = [
   C('Melbourne', -37.8136, 144.9631, 31, 'Australia/Melbourne'),
   C('Sydney', -33.8688, 151.2093, 58, 'Australia/Sydney'),
   C('Auckland', -36.8485, 174.7633, 196, 'Pacific/Auckland'),
+  C('Indianapolis', 39.7684, -86.1581, 218, 'America/Indiana/Indianapolis'),
+  C('Indianapolis', 39.7684, -86.1581, 218, 'America/Indianapolis'),
+  C('Louisville', 38.2527, -85.7585, 142, 'America/Kentucky/Louisville'),
+  C('Louisville', 38.2527, -85.7585, 142, 'America/Louisville'),
+  C('Boise', 43.615, -116.2023, 824, 'America/Boise'),
+  C('Winnipeg', 49.8951, -97.1384, 239, 'America/Winnipeg'),
+  C('Edmonton', 53.5461, -113.4938, 645, 'America/Edmonton'),
+  C('Regina', 50.4452, -104.6189, 577, 'America/Regina'),
+  C("St. John's", 47.5615, -52.7126, 100, 'America/St_Johns'),
+  C('San Juan', 18.4655, -66.1057, 10, 'America/Puerto_Rico'),
+  C('Córdoba', -31.4201, -64.1888, 390, 'America/Argentina/Cordoba'),
+  C('Salvador', -12.9777, -38.5016, 10, 'America/Bahia'),
+  C('Recife', -8.0476, -34.877, 10, 'America/Recife'),
+  C('Fortaleza', -3.7319, -38.5267, 20, 'America/Fortaleza'),
+  C('Manaus', -3.119, -60.0217, 92, 'America/Manaus'),
+  C('Belém', -1.4558, -48.4902, 10, 'America/Belem'),
+  C('Cuiabá', -15.601, -56.0974, 165, 'America/Cuiaba'),
+  C('Campo Grande', -20.4697, -54.6201, 592, 'America/Campo_Grande'),
+  C('Lisbon', 38.7223, -9.1393, 50, 'Europe/Lisbon'),
+  C('Copenhagen', 55.6761, 12.5683, 10, 'Europe/Copenhagen'),
+  C('Stockholm', 59.3293, 18.0686, 28, 'Europe/Stockholm'),
+  C('Oslo', 59.9139, 10.7522, 23, 'Europe/Oslo'),
+  C('Helsinki', 60.1699, 24.9384, 17, 'Europe/Helsinki'),
+  C('Riga', 56.9496, 24.1052, 7, 'Europe/Riga'),
+  C('Vilnius', 54.6872, 25.2797, 112, 'Europe/Vilnius'),
+  C('Bucharest', 44.4268, 26.1025, 70, 'Europe/Bucharest'),
+  C('Minsk', 53.9006, 27.559, 220, 'Europe/Minsk'),
+  C('Chisinau', 47.0105, 28.8638, 85, 'Europe/Chisinau'),
+  C('Mumbai', 19.076, 72.8777, 14, 'Asia/Calcutta'),
+  C('Brisbane', -27.4698, 153.0251, 27, 'Australia/Brisbane'),
+  C('Adelaide', -34.9285, 138.6007, 50, 'Australia/Adelaide'),
+  C('Hobart', -42.8821, 147.3272, 50, 'Australia/Hobart'),
+  C('Darwin', -12.4634, 130.8456, 30, 'Australia/Darwin'),
   C('Johannesburg', -26.2041, 28.0473, 1753, 'Africa/Johannesburg'),
   C('Casablanca', 33.5731, -7.5898, 27, 'Africa/Casablanca'),
 ];
 
 const BY_TZ = new Map(CITIES.map((c) => [c.tzid, c] as const));
+
+/** Zone families that span a region: any member maps to one representative city. */
+const BY_PREFIX: readonly (readonly [string, string])[] = [
+  ['America/Indiana/', 'America/Indiana/Indianapolis'],
+  ['America/Kentucky/', 'America/Kentucky/Louisville'],
+  ['America/Argentina/', 'America/Argentina/Cordoba'],
+  ['America/North_Dakota/', 'America/Chicago'],
+];
+
+/** Lock pad for a known city vs. a city guessed from the zone's offset (design §4.4). */
+export const KNOWN_CITY_PAD_MINUTES = 30;
+export const GUESSED_CITY_PAD_MINUTES = 90;
+export const padMinutesFor = (city: City): number => (city.guessed ? GUESSED_CITY_PAD_MINUTES : KNOWN_CITY_PAD_MINUTES);
 
 /** UTC offset of a zone at `at`, in minutes east of UTC (null for an invalid zone). */
 export function tzOffsetMinutes(tzid: string, at: Date): number | null {
@@ -92,13 +140,22 @@ export function tzOffsetMinutes(tzid: string, at: Date): number | null {
 }
 
 /**
- * The representative city for a zone. Unknown zone: its UTC offset as the longitude, New York's latitude
- * (docs/KIDS_APP_PLAN.md §3.7).
+ * The representative city for a zone. Unknown zone: its standard (non-DST) UTC offset as the longitude, and a
+ * mid-latitude in the hemisphere its DST season points to (southern if the zone is ahead in January). Marked
+ * `guessed`, so the lock is padded wider (docs/KIDS_APP_PLAN.md §3.7).
  */
 export function cityForTz(tzid: string, at: Date = new Date()): City {
   const known = BY_TZ.get(tzid);
   if (known) return known;
+  const family = BY_PREFIX.find(([p]) => tzid.startsWith(p));
+  const fam = family ? BY_TZ.get(family[1]) : undefined;
+  if (fam) return { ...fam, tzid };
   const off = tzid ? tzOffsetMinutes(tzid, at) : null;
-  if (off === null) return { name: 'UTC', lat: 40.7128, lon: 0, elevation: 0, tzid: 'UTC', il: false };
-  return { name: tzid, lat: 40.7128, lon: off / 4, elevation: 0, tzid, il: false };
+  if (off === null) return { name: 'UTC', lat: 40.7128, lon: 0, elevation: 0, tzid: 'UTC', il: false, guessed: true };
+  const year = at.getUTCFullYear();
+  const jan = tzOffsetMinutes(tzid, new Date(Date.UTC(year, 0, 15))) ?? off;
+  const jul = tzOffsetMinutes(tzid, new Date(Date.UTC(year, 6, 15))) ?? off;
+  const standard = Math.min(jan, jul);
+  const southern = jan > jul;
+  return { name: tzid, lat: southern ? -34 : 40.7128, lon: standard / 4, elevation: 0, tzid, il: false, guessed: true };
 }

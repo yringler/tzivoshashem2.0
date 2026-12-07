@@ -1,7 +1,7 @@
 import { parsedSample } from '@th/testing/samples';
 import { describe, expect, it } from 'vitest';
 import { ALL_ICON_NAMES, resolveIcon } from '../icons/icons.js';
-import { ITEMS, SECTIONS, campaignIcon, lookupItem, lookupSection, normalise, textDir } from './glossary.js';
+import { ITEMS, SECTIONS, campaignIcon, lookupItem, lookupPossuk, lookupRank, lookupSection, normalise, textDir } from './glossary.js';
 
 describe('normalise', () => {
   it('strips nikud and teamim', () => {
@@ -68,5 +68,20 @@ describe('lookup', () => {
       expect(ALL_ICON_NAMES).toContain(e.icon);
       expect(resolveIcon(e.icon)).not.toBe(e.icon === 'mission-generic' ? '' : 'mission-generic');
     }
+  });
+});
+
+describe('pesukim and ranks', () => {
+  it('pesukim: Hebrew opening words for the site transliterations, site English kept', () => {
+    expect(lookupPossuk('Torah')).toEqual({ he: 'תורה צוה', en: 'Torah' });
+    expect(lookupPossuk('Shema')?.he).toBe('שמע ישראל');
+    expect(lookupPossuk('Bechol Dor')?.he).toBe('בכל דור ודור');
+    expect(lookupPossuk('Something Else')).toBeNull();
+  });
+  it('ranks: Hebrew rank names, unknown → null', () => {
+    expect(lookupRank('Second Lieutenant')).toEqual({ he: 'סגן משנה', en: 'Second Lieutenant' });
+    expect(lookupRank('Major')?.he).toBe('רב סרן');
+    expect(lookupRank('Field Marshal')).toBeNull();
+    expect(lookupRank(null)).toBeNull();
   });
 });

@@ -186,6 +186,17 @@ describe('planKidsMarks', () => {
     expect(v.map((x) => (x.status === 'rejected' ? x.reason : x.status))).toEqual(['read_only', 'read_only', 'inactive']);
   });
 
+  test('a weekly item bound to a day after today (Shabbos items on Friday) → future, and not writable', () => {
+    const week = sampleWeek();
+    const shabbos = weeklyCheckbox(week, '8:0'); // Kabolas Shabbos: jdn = Saturday
+    expect(shabbos.jdn).toBe(W + 1);
+    const friday: KidsRuleContext = { todayJdn: W, window: kidsWindow(W) };
+    const [v] = planKidsMarks(week, [{ kind: 'weeklyCheck', taskId: shabbos.taskId }], friday);
+    expect(v).toEqual({ i: 0, status: 'rejected', reason: 'future' });
+    expect(itemWritable(shabbos, W, friday)).toBe(false);
+    expect(itemWritable(shabbos, W, { todayJdn: W + 1, window: kidsWindow(W + 1) })).toBe(true);
+  });
+
   test('a closed week rejects every writable mark with week_closed', () => {
     const week = sampleWeek();
     const v = planKidsMarks(week, [{ kind: 'dailyCheck', taskId: taskOf('1:0'), dayJdn: W }], { ...ctx, open: false });

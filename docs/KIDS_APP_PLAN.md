@@ -602,9 +602,11 @@ Queue entry: `{ clientMarkId, userId, childId, weekStartJdn, mark: Mark, state: 
 using `@hebcal/core` (`HDate`, `HebrewCalendar` with `il` from the city, `Zmanim` for sunset and nightfall).
 The lock runs from candle lighting (sunset − 18 min) on Friday or erev Yom Tov until nightfall (tzeis, 8.5°) at
 the end, chaining Yom Tov into Shabbos and the second day in the diaspora. With the default city it is padded
-30 min at each end. `cities.ts` maps about 40 IANA zones to representative cities; an unknown zone falls back
-to its UTC offset with the latitude of New York (and the 30 min pad). Checked at start, every 60 s, and on
-`visibilitychange`. Tests use fixed dates: a Friday 18:00 in New York, Yom Tov running into Shabbos, the second
+30 min at each end. `cities.ts` maps about 90 IANA zones (and zone families such as `America/Indiana/*`) to
+representative cities; an unknown zone falls back to its standard (non-DST) UTC offset as the longitude, a
+northern or southern mid-latitude by the zone's DST season, and a wider 90 min pad. Checked at start, every 60 s,
+and on `visibilitychange`. While locked the app makes no network requests: boot, week loads, reconciles and
+flushes wait until the lock lifts (under the demo server only `/api/me` runs, to learn the demo clock). Tests use fixed dates: a Friday 18:00 in New York, Yom Tov running into Shabbos, the second
 day of Yom Tov in New York versus Jerusalem, and Motzei Shabbos unlocked.
 
 ---

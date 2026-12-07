@@ -342,12 +342,50 @@ describe('closed past weeks', () => {
     expect(cur.week.status).toBe('open');
   });
 
+  test('a past week where every write errored (error page, not a refusal) stays open; the marks come back failed', async () => {
+    const c = await setup();
+    const inner = c.h.site.fetch;
+    vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.includes('/add_functions.php')) return new Response('<html>Too many requests</html>');
+      return inner(input, init);
+    });
+    const r = await flushOk(c, [dailyCheck(MODEH_ANI, W - 7), dailyCheck(NEGEL_VASSER, W - 6, '1:1')], W - 7);
+    expect(statuses(r)).toEqual(['failed', 'failed']);
+    expect(r.week.status).toBe('open');
+    vi.stubGlobal('fetch', inner);
+    const again = await flushOk(c, [dailyCheck(MODEH_ANI, W - 7)], W - 7);
+    expect(statuses(again)).toEqual(['saved']);
+  });
+
   test('a past week where at least one write stuck stays open', async () => {
     let k = 0;
     const c = await setup({ failRate: 0.5, random: () => (k++ === 0 ? 0 : 0.9) });
     const r = await flushOk(c, [dailyCheck(MODEH_ANI, W - 7), dailyCheck(MODEH_ANI, W - 6)], W - 7);
     expect(statuses(r)).toEqual(['failed', 'saved']);
     expect(r.week.status).toBe('open');
+  });
+});
+
+describe('numbers only go up', () => {
+  test('a concurrent lower write that lands after ours is raised back once', async () => {
+    const c = await setup();
+    const inner = c.h.site.fetch;
+    let raced = false;
+    vi.stubGlobal('fetch', async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const res = await inner(input, init);
+      if (!raced && url.includes('function_name=add_mark') && url.includes(`${LEARNING_WITH_PARENTS}`)) {
+        raced = true; // another device writes 4 right after our 5
+        await inner(url.replace(/(parameters=[^&]*,)5(&|$)/, '$14$2'), init);
+      }
+      return res;
+    });
+    const r = await flushOk(c, [weeklyNumber(LEARNING_WITH_PARENTS, 5)]);
+    expect(raced).toBe(true);
+    expect(statuses(r)).toEqual(['saved']);
+    expect((r.week.items.find((i) => i.key === '5:0') as KidsWeeklyNumberItem).value).toBe(5);
+    expectNoRemovals(c);
   });
 });
 
@@ -386,6 +424,18 @@ describe('limits and the per-child lock', () => {
     expect(body.code).toBe('rate_limited');
     expect(body.retryAfter).toBeGreaterThan(0);
     expect(res.headers.get('Retry-After')).toBe(String(body.retryAfter));
+  });
+
+  test('the daily marks budget is charged only for real writes (not busy retries or marks already there)', async () => {
+    const c = await setup();
+    const me = await meOf(c.app, c.env, c.cookie);
+    await rateLimit(c.env.DB, `kidsMarks:${me.userId}`, KIDS_RATE.kidsMarks, Date.parse('2026-12-06T17:00:00Z'), KIDS_RATE.kidsMarks.max - 1);
+    const release = c.app.runtime.locks.tryAcquire(me.userId, CHILD);
+    for (let k = 0; k < 3; k++) expect((await flush(c, [dailyCheck(MODEH_ANI, W), dailyCheck(MODEH_ANI, W + 1)])).status).toBe(409);
+    release?.();
+    expect((await flush(c, [dailyCheck(MODEH_ANI, W)])).status).toBe(200); // uses the last unit
+    expect((await flush(c, [dailyCheck(MODEH_ANI, W)])).status).toBe(200); // already there: free
+    expect((await flush(c, [dailyCheck(MODEH_ANI, W + 1)])).status).toBe(429);
   });
 
   test('flush requests per hour', async () => {

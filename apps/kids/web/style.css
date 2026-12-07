@@ -21,6 +21,8 @@
   --acc-mivtzoim: #4fb286;
   --acc-week: #f2789f;
   --child: #4fa8d8;
+  /* Child colour as a button background: tinted towards white so ink text passes WCAG AA on all 8 colours (§6.1). */
+  --child-btn: color-mix(in srgb, var(--child) 70%, white);
   /* One variable to switch the Hebrew label face (design §5.4, plan §3.3). */
   --font-he-label: 'Rubik', 'Noto Sans Hebrew', 'Arial Hebrew', system-ui, sans-serif;
   --font-en: 'Rubik', system-ui, sans-serif;
@@ -61,8 +63,10 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 3px solid var(--acc-davening);
+  /* Ink ring with a white halo: visible on every child colour and on the cream page. */
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
+  box-shadow: 0 0 0 6px #fff;
 }
 
 .sr-only {
@@ -215,12 +219,15 @@ button:disabled {
 }
 
 .big-btn--primary {
-  background: var(--child);
-  color: #fff;
+  background: var(--child-btn);
+  color: var(--ink);
 }
 
-.big-btn--primary .label__en {
-  color: #fff;
+/* The English line on coloured buttons and banners: ink, not muted (muted fails AA on gold / yellow). */
+.big-btn .label__en,
+.banner .label__en {
+  color: var(--ink);
+  opacity: 0.85;
 }
 
 .big-btn--done {
@@ -456,7 +463,7 @@ button:disabled {
 
 .avatar__letter {
   position: relative;
-  color: #fff;
+  color: var(--ink);
   font-family: var(--font-he-label);
   font-weight: 700;
   font-size: 1.5rem;
@@ -506,13 +513,41 @@ button:disabled {
   gap: 0.15rem;
 }
 
+@property --hold {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+.parent-lock {
+  position: relative;
+}
+
 .parent-lock.is-small {
-  min-inline-size: 48px;
-  opacity: 0.6;
+  min-inline-size: 56px;
+  opacity: 0.7;
+}
+
+/* Press and hold: a ring fills around the icon over the 2 s (kept under reduced motion: it is progress, not decoration). */
+.parent-lock::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: conic-gradient(var(--ink) var(--hold), color-mix(in srgb, var(--ink) 15%, transparent) 0);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px));
+  opacity: 0;
+  pointer-events: none;
 }
 
 .parent-lock.is-holding {
-  animation: hold 2s linear forwards;
+  opacity: 1;
+  background: color-mix(in srgb, var(--gold) 45%, transparent);
+}
+
+.parent-lock.is-holding::after {
+  opacity: 1;
+  animation: hold-ring 2s linear forwards;
 }
 
 .week-label {
@@ -539,7 +574,7 @@ button:disabled {
 }
 
 .ribbon__arrow {
-  min-inline-size: 48px;
+  min-inline-size: 56px;
 }
 
 .ribbon__strip {
@@ -593,7 +628,7 @@ button:disabled {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  inline-size: 56px;
+  inline-size: 60px;
   min-block-size: 92px;
   border: 3px solid var(--ink);
   border-radius: 16px;
@@ -608,7 +643,7 @@ button:disabled {
 }
 
 .chip__date {
-  font-size: 0.8rem;
+  font-size: 0.9rem;
 }
 
 .chip.is-selected {
@@ -622,7 +657,7 @@ button:disabled {
 }
 
 .chip__today {
-  font-size: 0.6rem;
+  font-size: 0.8rem;
 }
 
 .chip.is-future {
@@ -768,7 +803,7 @@ button:disabled {
   inline-size: 100%;
   block-size: 100%;
   min-block-size: 132px;
-  padding-block: 0.75rem 2.6rem;
+  padding-block: 0.75rem 3.3rem;
   padding-inline: 0.5rem;
   border: 0;
   border-radius: inherit;
@@ -810,9 +845,23 @@ button:disabled {
 }
 
 .tile__help {
+  /* 56×56 hit area (design §2.2); the visible circle stays 40px. */
   position: absolute;
-  inset-block-end: 4px;
-  inset-inline-end: 4px;
+  inset-block-end: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  inline-size: 56px;
+  block-size: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.tile__help-dot {
+  display: grid;
+  place-items: center;
   inline-size: 40px;
   block-size: 40px;
   border: 2px solid var(--locked);
@@ -1467,7 +1516,7 @@ button:disabled {
 @keyframes up { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 @keyframes toast { 0% { opacity: 0; } 10%, 80% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes fall { from { transform: translateY(0) rotate(0); } to { transform: translateY(105vh) rotate(200deg); } }
-@keyframes hold { from { box-shadow: inset 0 0 0 0 var(--gold); } to { box-shadow: inset 0 0 0 28px var(--gold); } }
+@keyframes hold-ring { from { --hold: 0%; } to { --hold: 100%; } }
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -1483,6 +1532,9 @@ button:disabled {
   .burst {
     display: none;
   }
+  .parent-lock.is-holding::after {
+    animation-duration: 2s !important;
+  }
   .spinner {
     animation: none;
     border-block-start-color: var(--locked);
@@ -1490,4 +1542,20 @@ button:disabled {
   .tile.is-pop .tick-draw path {
     stroke-dashoffset: 0;
   }
+}
+
+/* Review fixes: rank line, saved value above the pad */
+.rank__chevrons {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.rank__name {
+  margin-inline-start: 0.3rem;
+  align-items: flex-start;
+}
+
+.pad__saved {
+  align-items: center;
+  margin-block: 0.25rem;
 }

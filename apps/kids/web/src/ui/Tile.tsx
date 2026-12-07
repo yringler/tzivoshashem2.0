@@ -5,7 +5,13 @@ import { Icon, type IconState } from '../icons/Icon.js';
 import type { DayTile } from '../model/dayItems.js';
 import type { TileState } from '../model/tileState.js';
 import { type AppState, bumpCounter, openPad, stateOfTile, store, tapTile, tileUiKey, useApp, valueOfTile } from '../store/app.js';
-import { ItemName, Label, itemLabel } from './bits.js';
+import { ItemName, Label, ariaText, itemLabel, itemText } from './bits.js';
+
+/** "<item>: <action>" in both languages, for a control's accessible name. */
+function bothOf(label: ReturnType<typeof itemLabel>, action: { he: string; en: string }): { he: string; en: string } {
+  const n = itemText(label);
+  return { he: `${n.he}: ${action.he}`, en: n.en ? `${n.en}: ${action.en}` : '' };
+}
 
 function iconState(st: TileState): IconState {
   return st === 'saved' ? 'done' : st === 'locked' ? 'locked' : 'empty';
@@ -66,19 +72,28 @@ function Badge(props: { st: TileState }) {
 }
 
 function HelpButton(props: { t: DayTile }) {
+  const name = itemText(itemLabel(props.t.item));
   return (
     <button
       type="button"
       class="tile__help"
-      aria-label={S.help.en}
+      aria-label={ariaText({ he: `${S.help.he}: ${name.he}`, en: name.en ? `${S.help.en}: ${name.en}` : '' })}
       onClick={(e) => {
         e.stopPropagation();
         store.setState({ overlay: { kind: 'help', tile: props.t } });
       }}
     >
-      ?
+      <span class="tile__help-dot" aria-hidden="true">
+        ?
+      </span>
     </button>
   );
+}
+
+/** The tile's state for screen readers (the badges are pictures only). */
+function SrState(props: { st: TileState }) {
+  const t = props.st === 'locked' ? S.notYet : stateText(props.st);
+  return t ? <span class="sr-only">{ariaText(t)}</span> : null;
 }
 
 function stateText(st: TileState) {
@@ -103,7 +118,7 @@ export function CheckTile(props: { weekStartJdn: Jdn; t: DayTile }) {
         </span>
         <ItemName label={label} class="tile__label" />
         {st === 'failed' && sub ? <Label t={sub} class="tile__state" /> : null}
-        {st === 'held' && sub ? <span class="sr-only">{sub.en}</span> : null}
+        {st !== 'failed' ? <SrState st={st} /> : null}
       </button>
       {props.t.item.mandatory ? (
         <span class="tile__star" title={S.mandatory.en}>
@@ -143,16 +158,17 @@ export function CounterTile(props: { weekStartJdn: Jdn; t: DayTile }) {
         <span>
           <ItemName label={label} class="tile__label" />
           <Label t={ask} class="ask" />
+          <SrState st={st} />
         </span>
       </div>
       <div class="counter__row">
-        <button type="button" class="round-btn" aria-label="minus" disabled={locked} onClick={() => bumpCounter(props.weekStartJdn, props.t, -1)}>
+        <button type="button" class="round-btn" aria-label={ariaText(bothOf(label, S.less))} disabled={locked} onClick={() => bumpCounter(props.weekStartJdn, props.t, -1)}>
           <Icon name="minus" size={36} />
         </button>
         <span class="counter__value" dir="ltr" aria-live="polite">
           {v}
         </span>
-        <button type="button" class="round-btn" aria-label="plus" disabled={locked} onClick={() => bumpCounter(props.weekStartJdn, props.t, 1)}>
+        <button type="button" class="round-btn" aria-label={ariaText(bothOf(label, S.more))} disabled={locked} onClick={() => bumpCounter(props.weekStartJdn, props.t, 1)}>
           <Icon name="plus" size={36} />
         </button>
       </div>
@@ -180,6 +196,7 @@ export function NumberTile(props: { weekStartJdn: Jdn; t: DayTile }) {
           {value ?? '–'}
           {quota ? <small> / {quota.amount}</small> : null}
         </span>
+        <SrState st={st} />
       </button>
       {props.t.item.mandatory ? (
         <span class="tile__star">

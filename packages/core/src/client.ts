@@ -15,6 +15,8 @@ const UA =
 
 export class AuthError extends Error {}
 export class WriteError extends Error {}
+/** The site answered the write with an explicit `false`: it refused it (unlike an error page or a dropped connection). */
+export class WriteRefusedError extends WriteError {}
 
 export interface ClientOptions {
   baseUrl?: string;
@@ -237,7 +239,7 @@ export class TzivosHashemClient {
     } catch {
       throw new WriteError(`${fn}: non-JSON response`);
     }
-    if (parsed === false || parsed === 0 || parsed === '0') throw new WriteError(`${fn}: server returned false`);
+    if (parsed === false || parsed === 0 || parsed === '0') throw new WriteRefusedError(`${fn}: server returned false`);
     await sleep(this.writeDelayMs);
   }
 

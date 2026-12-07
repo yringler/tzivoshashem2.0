@@ -4,7 +4,7 @@
  */
 import { weekStartFriday } from '@th/core/jdn';
 import { ApiError, NetworkError, authProblem, httpApi, type KidsApi } from '../api.js';
-import { cityForTz } from '../calendar/cities.js';
+import { cityForTz, padMinutesFor } from '../calendar/cities.js';
 import { type LockState, lockState } from '../calendar/shabbos.js';
 import { deviceTz, localJdn, now, nowDate, setDemoNow } from '../clock.js';
 import type { Bilingual } from '../content/glossary.js';
@@ -257,8 +257,16 @@ export function dayProgress(s: AppState, childId: ChildId, jdn: Jdn): DayProgres
 
 // ───────────────────────── Boot / auth ─────────────────────────
 
+/** A boot skipped because the Shabbos/Yom Tov lock was on: run it when the lock lifts (design §4.4: no network). */
+let bootDeferred = false;
+
 export async function boot(): Promise<void> {
   set({ screen: { name: 'boot' } });
+  if (get().lock.locked) {
+    bootDeferred = true;
+    return;
+  }
+  bootDeferred = false;
   let me: MeResponse;
   try {
     me = await api.me();
@@ -275,6 +283,11 @@ export async function boot(): Promise<void> {
   set({ me, queue: onStart(forUser(loadQueue(local), me.userId), now()) });
   saveQueue(local, get().queue);
   refreshLock();
+  if (get().lock.locked) {
+    // The demo clock (or the device clock) says it is Shabbos: stop here, finish when the lock lifts.
+    bootDeferred = true;
+    return;
+  }
   if (!me.connected) {
     set({ screen: { name: 'connect' } });
     return;
@@ -283,6 +296,7 @@ export async function boot(): Promise<void> {
 }
 
 async function loadChildren(): Promise<void> {
+  if (get().lock.locked) return;
   try {
     const res = await api.children();
     const prefs = { ...get().prefs, childColours: assignColours(get().prefs, res.children.map((c) => c.id)) };
@@ -405,6 +419,7 @@ const STALE_MS = 3 * 60_000;
 
 export async function ensureWeek(childId: ChildId, ws: Jdn, opts: { force?: boolean } = {}): Promise<void> {
   const s = get();
+  if (s.lock.locked) return;
   const slot = s.weeks[weekKey(childId, ws)];
   if (slot?.loading) return;
   if (slot?.week && !opts.force && now() - slot.fetchedAt < STALE_MS) return;
@@ -539,10 +554,11 @@ function target(childId: ChildId, weekStartJdn: Jdn, t: DayTile): MarkTarget | n
   return { userId: me.userId, childId, weekStartJdn, missionKey: t.item.key, taskId: t.taskId, dayJdn: t.dayJdn };
 }
 
-function refuse(childId: ChildId, t: DayTile, bubble: boolean): void {
+function refuse(childId: ChildId, t: DayTile, bubble: boolean, weekStartJdn?: Jdn): void {
   set({ wiggle: { ...get().wiggle, [tileUiKey(childId, t)]: now() } });
   play('bump');
   if (bubble) showOverlay({ kind: 'saved' });
+  else if (weekStartJdn !== undefined && isWeekClosed(get(), childId, weekStartJdn)) toast(S.weekClosed);
 }
 
 /** Tap on a check tile (daily box / weekly checkbox). */
@@ -552,7 +568,7 @@ export function tapTile(weekStartJdn: Jdn, t: DayTile): void {
   if (childId === null || s.lock.locked) return;
   const st = stateOfTile(s, childId, weekStartJdn, t);
   if (st === 'saved') return refuse(childId, t, true);
-  if (st === 'locked') return refuse(childId, t, false);
+  if (st === 'locked') return refuse(childId, t, false, weekStartJdn);
   const tg = target(childId, weekStartJdn, t);
   if (!tg) return;
   const r = tapCheck(s.queue, tg, now(), newClientMarkId);
@@ -569,7 +585,7 @@ export function bumpCounter(weekStartJdn: Jdn, t: DayTile, delta: number): void 
   const s = get();
   const childId = s.childId;
   if (childId === null || s.lock.locked) return;
-  if (stateOfTile(s, childId, weekStartJdn, t) === 'locked') return refuse(childId, t, false);
+  if (stateOfTile(s, childId, weekStartJdn, t) === 'locked') return refuse(childId, t, false, weekStartJdn);
   const current = valueOfTile(s, childId, t) ?? 0;
   const saved = t.value ?? 0;
   const next = current + delta;
@@ -594,15 +610,21 @@ export function confirmThatMany(yes: boolean): void {
 export function openPad(weekStartJdn: Jdn, t: DayTile): void {
   const s = get();
   if (s.childId === null || s.lock.locked) return;
-  if (stateOfTile(s, s.childId, weekStartJdn, t) === 'locked') return refuse(s.childId, t, false);
+  if (stateOfTile(s, s.childId, weekStartJdn, t) === 'locked') return refuse(s.childId, t, false, weekStartJdn);
   showOverlay({ kind: 'pad', tile: t, weekStartJdn });
 }
 
-/** Number pad ✓ (already soft-capped by the pad). Empty, 0 or not higher than saved: nothing is queued. */
+/**
+ * Number pad ✓ (already soft-capped by the pad). Empty or 0: nothing is queued. Not higher than the saved value:
+ * numbers only go up from the kids site, so wiggle + "Saved! Ask a parent" like the counter's − does.
+ */
 export function submitPad(value: number | null): void {
   const o = get().overlay;
   closeOverlay();
-  if (o?.kind !== 'pad' || value === null) return;
+  if (o?.kind !== 'pad' || value === null || value <= 0) return;
+  const childId = get().childId;
+  const saved = o.tile.value ?? 0;
+  if (childId !== null && saved > 0 && value <= saved) return refuse(childId, o.tile, true);
   setNumberValue(o.weekStartJdn, o.tile, value);
 }
 
@@ -725,15 +747,19 @@ function onApiError(batch: Batch, e: ApiError): void {
 }
 
 async function reconcileWeeks(): Promise<void> {
+  if (get().lock.locked) return;
   const list = [...toReconcile.values()];
   toReconcile.clear();
   for (const { childId, ws } of list) await ensureWeek(childId, ws, { force: true });
 }
 
-/** Sync cloud (derived): off / sending / waiting / ok. */
-export function syncState(s: AppState): 'off' | 'sending' | 'waiting' | 'ok' {
+export type SyncState = 'off' | 'sending' | 'waiting' | 'problem' | 'ok';
+
+/** Sync cloud (derived): off / sending / waiting / problem (a mark failed) / ok. Never 'ok' while anything failed. */
+export function syncState(s: AppState): SyncState {
   if (!s.online || s.networkDown) return 'off';
   if (s.sending) return 'sending';
+  if (s.queue.entries.some((e) => e.state === 'failed')) return 'problem';
   const pending = s.queue.entries.some((e) => e.state === 'held' || e.state === 'queued' || e.state === 'sending');
   return pending ? 'waiting' : 'ok';
 }
@@ -742,11 +768,19 @@ export function syncState(s: AppState): 'off' | 'sending' | 'waiting' | 'ok' {
 
 function refreshLock(): void {
   const before = get().lock;
-  const lock = lockState(nowDate(), cityForTz(deviceTz(), nowDate()));
+  const city = cityForTz(deviceTz(), nowDate());
+  const lock = lockState(nowDate(), city, padMinutesFor(city));
   const changed = before.locked !== lock.locked;
   if (changed || (lock.locked && before.locked && lock.until.getTime() !== before.until.getTime())) set({ lock });
   setSoundEnabled(!lock.locked && !get().prefs.muted);
-  if (changed && !lock.locked) void flusher.flushAll({ ignoreBackoff: true });
+  if (changed && !lock.locked) {
+    if (bootDeferred) void boot();
+    else {
+      void flusher.flushAll({ ignoreBackoff: true });
+      const s = get();
+      if (s.childId !== null && s.screen.name === 'child') void ensureWeek(s.childId, s.tab === 'day' ? weekStartFriday(s.dayJdn) : s.weekTabStart, { force: true });
+    }
+  }
   if (changed && lock.locked) set({ overlay: null, pendingOverlays: [], parent: null });
 }
 
@@ -806,11 +840,13 @@ export function start(): void {
     if (document.visibilityState === 'hidden') return hidden();
     refreshLock();
     const s = get();
+    if (s.lock.locked) return;
     if (s.childId !== null && s.screen.name === 'child') void ensureWeek(s.childId, s.tab === 'day' ? weekStartFriday(s.dayJdn) : s.weekTabStart);
   });
   addEventListener('pagehide', hidden);
   addEventListener('online', () => {
     set({ online: true, networkDown: false });
+    if (get().lock.locked) return;
     void reconcileWeeks().then(() => flusher.flushAll({ ignoreBackoff: true }));
   });
   addEventListener('offline', () => set({ online: false }));

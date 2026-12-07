@@ -5,7 +5,7 @@
  *   - the wrapper <svg> sets stroke="currentColor", stroke-width 3, round caps/joins and fill="none";
  *   - every filled shape carries class="f" and its own fill colour (CSS dims or removes fills per state);
  *   - no script, event handlers, links, images, foreignObject, style attributes or text;
- *   - objects, not people; no letters inside icons; lines a little uneven on purpose.
+ *   - objects, not people (except the grown-up, which the design asks for); no letters inside icons; lines a little uneven on purpose.
  * Drawn by hand without a renderer at hand: an illustrator should review them (docs/KIDS_APP_PLAN.md §4).
  */
 
@@ -221,6 +221,7 @@ export const DRAWINGS = {
   'cloud-sending': cloud(WHITE) + `<path stroke="${BLUE}" stroke-width="3.5" d="M32 44V28M25 34l7-7 7 7"/>`,
   'cloud-waiting': cloud(WHITE) + [24, 32, 40].map((x) => `<circle ${f(SUN)} stroke-width="0" cx="${x}" cy="37" r="2.8"/>`).join(''),
   'cloud-off': cloud(GREY) + `<path stroke-width="4" d="M10 12l44 42"/>`,
+  'cloud-problem': cloud(WHITE) + `<path stroke="${FLAME}" stroke-width="5" d="M32 26v9"/><circle ${f(FLAME)} stroke-width="0" cx="32" cy="42" r="3.2"/>`,
   'try-again':
     `<path stroke-width="4" d="M50 30c-1-10-9-18-19-18-11 0-19 9-19 20s8 20 19 20c6 0 11-2.5 14.5-6.5"/>` + arrowHead('M52 18l-1.5 12.5-12-3.5') +
     `<path stroke="${FLAME}" stroke-width="4.5" d="M31 23v11"/><circle ${f(FLAME)} stroke-width="0" cx="31" cy="42" r="3"/>`,
@@ -243,7 +244,15 @@ export const DRAWINGS = {
   help: `<circle ${f(PALE)} cx="32" cy="32" r="25"/><path stroke-width="5" d="M23 24c1-6 5-9 10-9 6 0 10 4 10 9 0 7-10 8-10 15"/><circle ${f('#2D2A4A')} stroke-width="0" cx="33" cy="49" r="3.5"/>`,
   'sound-on': `<path ${f(PURPLE)} d="M8 24h10l14-12 .5 40L18 40H8z"/><path stroke-width="3.5" d="M41 22c4 6 4 14 0 20M48 15c8 10 8 24 0 34"/>`,
   'sound-off': `<path ${f(GREY)} d="M8 24h10l14-12 .5 40L18 40H8z"/><path stroke-width="4" d="M41 24l14 16M55 24L41 40"/>`,
+  // A grown-up (head and shoulders) with a small key badge: "go get Abba or Mommy" (design §7.3).
   'grown-up':
+    `<path ${f(BLUE)} d="M6 58c0-13 7-21 18-21s18 8 18 21z"/>` +
+    `<circle ${f('#F3C9A0')} cx="24" cy="22" r="11"/>` +
+    `<path stroke-width="2.5" d="M14 18c3-7 15-9 20-1"/>` +
+    `<circle ${f(GOLD)} stroke-width="2.5" cx="49" cy="33" r="7.5"/><circle ${f(WHITE)} stroke-width="2" cx="49" cy="33" r="2.5"/>` +
+    `<path stroke-width="3.5" d="M49 41v17M49 50h5M49 55.5h4"/>`,
+  /** The bare key: kept for the press-and-hold parent gate button. */
+  'parent-key':
     `<circle ${f(GOLD)} cx="22" cy="24" r="11"/><circle ${f(WHITE)} cx="22" cy="24" r="4"/>` +
     `<path stroke-width="5" d="M31 30l24 18M45 40l-4 6M51 44.5l-4 6"/>`,
   'switch-child': `<circle ${f(BLUE)} cx="22" cy="28" r="13"/><circle ${f(PINK)} cx="42" cy="36" r="13"/><path stroke-width="2.5" d="M14 52c4 4 10 5 14 4M50 12c-4-4-10-5-14-4"/>`,

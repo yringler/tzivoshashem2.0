@@ -14,7 +14,7 @@ import type { EmailSender } from '@th/server/email';
 import type { SharedEnv } from '@th/server/env';
 import { authFor, enforceRate, handleAuth, handleConnect } from '@th/server/handlers';
 import { html, json, originGuard, withHeaders } from '@th/server/http';
-import { confirmPage } from '@th/server/pages';
+import { KIDS_PAGE_CSP, confirmPage } from '@th/server/pages';
 import { createSiteSessions, type SiteSessions } from '@th/server/site';
 import * as store from '@th/server/store';
 import { resolveToday } from '@th/server/today';
@@ -29,6 +29,7 @@ import { handleMarks } from './marks.js';
 import { toKidsWeek } from './toKidsWeek.js';
 
 export const APP_NAME = 'My Missions';
+export const APP_NAME_HE = 'המשימות שלי';
 
 export interface Env extends SharedEnv {
   ASSETS: Fetcher;
@@ -107,7 +108,7 @@ export function createKidsApp(deps: Deps = defaultDeps): { fetch(req: Request, e
     const window = kidsWindow(today.todayJdn);
     const weekStartJdn = weekStartFriday(param ?? today.todayJdn);
     if (!isWeekInWindow(weekStartJdn, window)) throw kidsError(403, 'outside_window', 'This week is not in the window.');
-    const week = await fetchLiveWeek(sessions, env, user, childId, weekStartJdn);
+    const week = await fetchLiveWeek(sessions, env, user, childId, weekStartJdn, deps.log);
     const open = !rt.closed.isClosed(user.id, childId, weekStartJdn, nowMs());
     const res: WeekResponse = { week: toKidsWeek(week, { todayJdn: today.todayJdn, window, open }), today, window };
     return json(res);
@@ -142,7 +143,7 @@ export function createKidsApp(deps: Deps = defaultDeps): { fetch(req: Request, e
       if (originGuard(req, url)) return errorJson(403, { error: 'Cross-origin request refused', code: 'cross_origin' });
       const path = url.pathname;
       if (path.startsWith('/api/auth/')) return await handleAuth(req, env, url, { appName: APP_NAME, nowMs: nowMs(), emailSender: deps.emailSender });
-      if (path === '/auth/confirm' && req.method === 'GET') return html(confirmPage(url.searchParams, { appName: APP_NAME }), 200, { 'Referrer-Policy': 'no-referrer' });
+      if (path === '/auth/confirm' && req.method === 'GET') return html(confirmPage(url.searchParams, { appName: APP_NAME, appNameHe: APP_NAME_HE, theme: 'kids' }), 200, { 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': KIDS_PAGE_CSP });
       if (!path.startsWith('/api/')) return await serveStatic(req, env, url);
 
       const user = await sessionUser(authFor(env, req, { appName: APP_NAME, emailSender: deps.emailSender }), req);

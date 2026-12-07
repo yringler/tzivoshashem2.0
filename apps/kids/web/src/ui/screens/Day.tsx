@@ -1,24 +1,39 @@
 /** Day view (design §3.4). */
 import { weekStartFriday } from '@th/core/jdn';
 import { useRef } from 'preact/hooks';
-import { englishDate, englishWeekday, hebrewDate, weekdayNameHe } from '../../calendar/hebrew.js';
+import { englishDate, englishWeekday, hebrewDate, hebrewRange, parshaOfWeek, weekdayNameHe } from '../../calendar/hebrew.js';
 import { S } from '../../content/strings.js';
 import { offerYesterday } from '../../model/ribbon.js';
 import { type AppState, dayModel, dayProgress, imDone, isDayDone, isWeekClosed, moveDay, retryWeek, setDay, useApp, weekKey } from '../../store/app.js';
-import { BigButton, Label, SectionHeader, SiteText } from '../bits.js';
+import { BigButton, Label, SectionHeader, SiteText, ariaText } from '../bits.js';
 import { DayRibbon } from '../DayRibbon.js';
 import { AnyTile } from '../Tile.js';
 
-export function WeekLabel(props: { parsha: string | null; range: string | null }) {
+/**
+ * "פרשת וישב · Vayeishev" and the date range. The Hebrew phrase is one RTL run (so it never reads backwards in
+ * English-first mode); the English line is hebcal's transliteration. Before the site sends the week, hebcal's
+ * Hebrew name stands in. Hebrew-only mode shows the Hebrew date range instead of the site's English one.
+ */
+export function WeekLabel(props: { weekStartJdn: number; parsha: string | null; range: string | null }) {
+  const mode = useApp((s) => s.prefs.langMode);
+  const hc = parshaOfWeek(props.weekStartJdn);
+  const he = props.parsha ?? hc?.he ?? null;
+  const range = mode === 'he' ? (props.range !== null ? hebrewRange(props.weekStartJdn) : null) : props.range;
   return (
     <div class="week-label">
-      {props.parsha ? (
-        <span class="week-label__parsha">
-          <span lang="he">{S.parsha.he} </span>
-          <SiteText text={props.parsha} class="serif" />
+      {he ? (
+        <span class="week-label__parsha label">
+          <span class="label__he" lang="he" dir="rtl">
+            {S.parsha.he} <bdi class="serif">{he}</bdi>
+          </span>
+          {hc?.en ? (
+            <span class="label__en" lang="en" dir="ltr">
+              {hc.en}
+            </span>
+          ) : null}
         </span>
       ) : null}
-      {props.range ? <SiteText text={props.range} class="week-label__range" /> : null}
+      {range ? <SiteText text={range} class="week-label__range" /> : null}
     </div>
   );
 }
@@ -33,7 +48,7 @@ export function ClosedRibbon() {
 
 export function SkeletonTiles() {
   return (
-    <div class="tiles skeleton" aria-label={S.loading.en}>
+    <div class="tiles skeleton" aria-label={ariaText(S.loading)}>
       {Array.from({ length: 6 }, (_, i) => (
         <div class="tile tile--skeleton" key={i} />
       ))}
@@ -89,7 +104,7 @@ export function DayView() {
 
   return (
     <div class="day">
-      <WeekLabel parsha={week?.parsha ?? null} range={null} />
+      <WeekLabel weekStartJdn={ws} parsha={week?.parsha ?? null} range={null} />
       <DayRibbon />
       <main class="day__content" {...swipe}>
         <h1 class="day-title">

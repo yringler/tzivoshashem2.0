@@ -2,6 +2,12 @@
  * Per-isolate state for flushes: "one flush per child at a time" and the memory of past weeks the official site
  * refused to keep writes for. Neither is shared between isolates; that is acceptable because writes are additive and
  * idempotent (a second isolate can at worst repeat a write that is already there).
+ *
+ * Known gap: number writes (add_mark) overwrite. Two devices sending different values for the same number at the same
+ * moment can land on different isolates; if the lower write lands last it wins. handleMarks narrows this by rewriting
+ * a number once when the re-fetch shows it below what it wrote, but a race where the higher write's re-fetch runs
+ * before the lower write lands is not covered. A D1-backed per-child lease would close it (not built: rare, and a
+ * parent can fix the number on tzivoshashem.com).
  */
 import type { ChildId, Jdn } from '@th/core/types';
 import { TtlLru } from '@th/server/lru';
