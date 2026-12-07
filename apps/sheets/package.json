@@ -1,0 +1,27 @@
+{
+  "name": "@th/sheets-app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The paper mission sheets app (Worker tzivoshashem-paper + web UI)",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.worker.json && tsc --noEmit -p tsconfig.web.json",
+    "build": "tsx web/build.ts",
+    "check": "tsx web/build.ts && wrangler deploy --dry-run --outdir dist/worker",
+    "dev": "tsx web/build.ts && wrangler dev --persist-to ../../.wrangler/state --port 8787",
+    "deploy": "tsx web/build.ts && wrangler deploy",
+    "demo": "tsx web/build.ts && tsx web/demo-server.ts"
+  },
+  "dependencies": {
+    "@th/core": "workspace:*",
+    "@th/print": "workspace:*",
+    "@th/scan": "workspace:*",
+    "@th/server": "workspace:*",
+    "@anthropic-ai/sdk": "^1.17.0",
+    "@fontsource/noto-sans": "^5.3.1",
+    "@fontsource/noto-sans-hebrew": "^5.3.1"
+  },
+  "devDependencies": {
+    "@th/testing": "workspace:*"
+  }
+}

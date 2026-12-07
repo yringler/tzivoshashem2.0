@@ -58,7 +58,7 @@ unset BROWSER_ADMIN
 Record: body is plain text? `decoded: true`? Does the browser cookie keep `=`/`/` raw (js-cookie) or
 percent-encoded?
 
-What the code does now (core/client.ts `login`): trims the body, strips surrounding quotes, decodes it
+What the code does now (packages/core/src/client.ts `login`): trims the body, strips surrounding quotes, decodes it
 if percent-encoded, requires base64 of `<digits>:…`, then sends `admin=encodeURIComponent(body)`.
 Percent-encoding is deliberate: PHP url-decodes cookie values, so a raw `+` would become a space.
 If the server ever sets `admin` itself, that value is used instead. **If `decoded` is false**, the
@@ -107,7 +107,7 @@ a long-lived credential on its own.
 
 ## Q4 — Does `d=<jdn>` work on `getMissionPage.php` directly?
 
-The CLI checks this for you. `fetchWeek` (core/sync.ts) throws `WeekMismatchError` when the page it gets
+The CLI checks this for you. `fetchWeek` (packages/core/src/sync.ts) throws `WeekMismatchError` when the page it gets
 back is not the week it asked for.
 
 ```sh
@@ -159,7 +159,7 @@ What the code does now: a box counts as checked if its id ends in `:1` **or** it
 after a verified write** (for example, the value is filled in by an inline script instead of an
 attribute), `th mark` will print `UNVERIFIED`. In that case, capture the markup with the grep above
 (widen it to the input's `<td>`) and extend `parseDailyCells` / the weekly number branch in
-core/parseMissionPage.ts.
+packages/core/src/parseMissionPage.ts.
 
 ## Cleanup
 

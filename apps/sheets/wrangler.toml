@@ -1,0 +1,57 @@
+# Cloudflare Worker for the paper mission sheets app. See docs/DEPLOY.md.
+name = "tzivoshashem-paper"
+main = "worker/src/index.ts"
+compatibility_date = "2026-11-25"
+# Better Auth needs AsyncLocalStorage (node:async_hooks).
+compatibility_flags = ["nodejs_compat"]
+
+# Served on a Cloudflare Custom Domain: on deploy, Wrangler creates the DNS record and certificate for this
+# hostname. The zone torahlearningtools.com must be on the same Cloudflare account.
+routes = [{ pattern = "missions.torahlearningtools.com", custom_domain = true }]
+# Only the custom domain serves the app; BETTER_AUTH_URL refuses other origins anyway.
+workers_dev = false
+
+# Static UI built by `pnpm build` (web/build.ts) into web/dist. run_worker_first: the Worker adds security headers (CSP,
+# no-store) to every asset. The UI files are public; all data is behind /api with a session.
+[assets]
+directory = "web/dist"
+binding = "ASSETS"
+run_worker_first = true
+
+# Accounts, sessions, encrypted site credentials, AI quotas, rate limits.
+# `npx wrangler d1 create tzivoshashem` → paste the database_id here.
+# Migrations (run in apps/sheets): `pnpm exec wrangler d1 migrations apply DB --remote` (local: `--local --persist-to ../../.wrangler/state`).
+[[d1_databases]]
+binding = "DB"
+database_name = "tzivoshashem"
+database_id = "67ea0c75-c83b-4c8a-9087-f8eaab878995"
+# One schema for both Workers; only this app's deploy applies it.
+migrations_dir = "../../migrations"
+
+# `npx wrangler kv namespace create LAYOUTS` → paste the id here.
+[[kv_namespaces]]
+binding = "LAYOUTS"
+id = "4dda6daad3c143fbbbd969a696ab0705"
+
+[vars]
+# Public URL of the app (magic links, origin checks). Must match the custom domain in `routes` above.
+BETTER_AUTH_URL = "https://missions.torahlearningtools.com"
+# Sender for magic-link emails; the domain must be verified in Resend.
+EMAIL_FROM = "Mission Sheets <admin@mail.torahlearningtools.com>"
+# Replies to sign-in emails go here (the From mailbox on the mail. subdomain has no inbox).
+EMAIL_REPLY_TO = "admin@torahlearningtools.com"
+# "Today" for the never-write-future-days rule.
+TIMEZONE = "America/New_York"
+# AI cost controls: calls per user per UTC day, and for the whole app per UTC day (0 = AI off).
+AI_DAILY_USER_LIMIT = "20"
+AI_DAILY_GLOBAL_LIMIT = "300"
+# Share the sign-in cookie with the kids app on a sibling subdomain, e.g. "example.org" (both apps on
+# *.example.org). Empty = host-only cookies (each app signs in on its own).
+COOKIE_DOMAIN = "torahlearningtools.com"
+# e.g. "https://kids.example.org"
+TRUSTED_ORIGINS = "https://kids.torahlearningtools.com"
+# Optional: override the Claude model (default in packages/scan/src/claude.ts).
+# CLAUDE_MODEL = ""
+
+# Secrets (never in this file): BETTER_AUTH_SECRET, CREDENTIALS_KEY_V1 (V2, … after rotation),
+# RESEND_API_KEY, ANTHROPIC_API_KEY. Local development: .dev.vars (see docs/DEPLOY.md).

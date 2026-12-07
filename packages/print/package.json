@@ -1,0 +1,26 @@
+{
+  "name": "@th/print",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Mission week → printable sheet (layout, HTML, PDF via Playwright in Node)",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@th/core": "workspace:*",
+    "@fontsource/noto-sans": "^5.3.1",
+    "@fontsource/noto-sans-hebrew": "^5.3.1",
+    "@hebcal/core": "^6.17.1",
+    "playwright": "1.63.0",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@types/qrcode": "^1.5.6",
+    "fast-png": "^8.0.0",
+    "jsqr": "^1.4.0"
+  }
+}

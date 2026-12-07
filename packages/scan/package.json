@@ -1,0 +1,26 @@
+{
+  "name": "@th/scan",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pure-TS CV for scanned sheets + Claude readers",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@th/core": "workspace:*",
+    "@anthropic-ai/sdk": "^1.17.0",
+    "fast-png": "^8.0.0",
+    "jpeg-js": "^0.4.4",
+    "jsqr": "^1.4.0",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@th/print": "workspace:*",
+    "@th/testing": "workspace:*",
+    "@types/qrcode": "^1.5.6"
+  }
+}

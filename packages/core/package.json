@@ -1,0 +1,17 @@
+{
+  "name": "@th/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "tzivoshashem.com client, mission-page parser, JDN helpers, sync planner, print/scan layout contract",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "node-html-parser": "^9.0.14"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "@th/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared Cloudflare Worker code: auth, credential crypto, D1 store, email, HTTP helpers",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json"
+  },
+  "dependencies": {
+    "@th/core": "workspace:*",
+    "better-auth": "1.7.29"
+  }
+}
