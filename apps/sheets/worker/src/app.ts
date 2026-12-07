@@ -17,7 +17,7 @@ import { buildLayout } from '@th/print/layout';
 import { renderSheetsHtml } from '@th/print/html';
 import { ClaudeReadError, DEFAULT_MODEL, readNumbers, readOfficialSheet } from '@th/scan/claude';
 import { base64ToBytes } from '@th/scan/png';
-import { AUTH_ROUTES, authBaseUrl, cookieDomainFor, createAuth, emailSenderFor, sessionUser, type SessionUser } from '@th/server/auth';
+import { AUTH_ROUTES, authBaseUrl, cookieDomainFor, createAuth, emailSenderFor, expireHostOnlyAuthCookies, sessionUser, type SessionUser } from '@th/server/auth';
 import type { EmailSender } from '@th/server/email';
 import type { SharedEnv } from '@th/server/env';
 import { BASE_HEADERS, baseErrorResponse, html, HttpError, json, originGuard, readJson, withHeaders } from '@th/server/http';
@@ -377,38 +377,42 @@ export function createApp(deps: Deps = defaultDeps): { fetch(req: Request, env: 
     return json({ error: 'Not found' }, 404);
   }
 
+  async function handle(req: Request, env: Env): Promise<Response> {
+    const url = new URL(req.url);
+    try {
+      // CSRF belt-and-braces on top of SameSite=Lax cookies: cross-origin POSTs are refused.
+      const refused = originGuard(req, url);
+      if (refused) return refused;
+      const path = url.pathname;
+      if (path.startsWith('/api/auth/')) return await handleAuth(req, env, url);
+      if (path === '/auth/confirm' && req.method === 'GET') return html(confirmPage(url.searchParams, { appName: 'Mission Sheets' }), 200, { 'Referrer-Policy': 'no-referrer' });
+
+      const isApi = path.startsWith('/api/');
+      const isPrint = path.startsWith('/print/');
+      if (!isApi && !isPrint) {
+        // Static UI: public files (no data in them). The app shell decides which screen to show via /api/me.
+        if (req.method !== 'GET' && req.method !== 'HEAD') return json({ error: 'Method not allowed' }, 405);
+        const asset = await env.ASSETS.fetch(req);
+        return withHeaders(asset, asset.headers.get('Content-Type')?.includes('text/html') ? { 'Content-Security-Policy': APP_CSP } : {});
+      }
+
+      const baseURL = authBaseUrl(env, req);
+      const auth = createAuth(env, { baseURL, email: (deps.emailSender ?? emailSenderFor)(env, baseURL) });
+      const user = await sessionUser(auth, req);
+      if (!user) {
+        if (isPrint) return new Response(null, { status: 303, headers: { ...BASE_HEADERS, Location: '/' } });
+        return json({ error: 'Not signed in', code: 'signed_out' }, 401);
+      }
+      if (!user.emailVerified) return json({ error: 'Email not verified', code: 'signed_out' }, 401);
+      return await route(req, env, url, user);
+    } catch (e) {
+      return errorResponse(e, deps.log);
+    }
+  }
+
   return {
     async fetch(req: Request, env: Env): Promise<Response> {
-      const url = new URL(req.url);
-      try {
-        // CSRF belt-and-braces on top of SameSite=Lax cookies: cross-origin POSTs are refused.
-        const refused = originGuard(req, url);
-        if (refused) return refused;
-        const path = url.pathname;
-        if (path.startsWith('/api/auth/')) return await handleAuth(req, env, url);
-        if (path === '/auth/confirm' && req.method === 'GET') return html(confirmPage(url.searchParams, { appName: 'Mission Sheets' }), 200, { 'Referrer-Policy': 'no-referrer' });
-
-        const isApi = path.startsWith('/api/');
-        const isPrint = path.startsWith('/print/');
-        if (!isApi && !isPrint) {
-          // Static UI: public files (no data in them). The app shell decides which screen to show via /api/me.
-          if (req.method !== 'GET' && req.method !== 'HEAD') return json({ error: 'Method not allowed' }, 405);
-          const asset = await env.ASSETS.fetch(req);
-          return withHeaders(asset, asset.headers.get('Content-Type')?.includes('text/html') ? { 'Content-Security-Policy': APP_CSP } : {});
-        }
-
-        const baseURL = authBaseUrl(env, req);
-        const auth = createAuth(env, { baseURL, email: (deps.emailSender ?? emailSenderFor)(env, baseURL) });
-        const user = await sessionUser(auth, req);
-        if (!user) {
-          if (isPrint) return new Response(null, { status: 303, headers: { ...BASE_HEADERS, Location: '/' } });
-          return json({ error: 'Not signed in', code: 'signed_out' }, 401);
-        }
-        if (!user.emailVerified) return json({ error: 'Email not verified', code: 'signed_out' }, 401);
-        return await route(req, env, url, user);
-      } catch (e) {
-        return errorResponse(e, deps.log);
-      }
+      return expireHostOnlyAuthCookies(env, req, await handle(req, env));
     },
   };
 }

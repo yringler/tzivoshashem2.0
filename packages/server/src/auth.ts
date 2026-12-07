@@ -172,3 +172,42 @@ export async function sessionUser(auth: Auth, req: Request): Promise<SessionUser
   if (!s) return null;
   return { id: s.user.id, email: s.user.email, emailVerified: s.user.emailVerified };
 }
+
+/** Better Auth's cookie names (without the `__Secure-` prefix it adds on https). */
+const AUTH_COOKIE_BASES = ['better-auth.session_token', 'better-auth.session_data', 'better-auth.dont_remember'] as const;
+
+/**
+ * With COOKIE_DOMAIN set, the shared cookie (`Domain=<COOKIE_DOMAIN>`) and a host-only cookie left from before
+ * COOKIE_DOMAIN existed (or signed with a since-replaced BETTER_AUTH_SECRET) have the same name. Browsers send both,
+ * the older (host-only) one first, and Better Auth reads only the first: the user stays signed out even right after
+ * a successful magic link. This expires the host-only copies: a `Set-Cookie` without `Domain` matches only the
+ * host-only cookie, so the shared one is untouched.
+ *
+ * Only when the request carries a Better Auth cookie and either sends one twice, finishes a sign-in or sign-out, or
+ * got a 401.
+ */
+export function expireHostOnlyAuthCookies(env: AuthEnv, req: Request, res: Response): Response {
+  const header = req.headers.get('Cookie') ?? '';
+  if (!header.includes('better-auth.')) return res;
+  let domain: string | null;
+  try {
+    domain = cookieDomainFor(env, authBaseUrl(env, req));
+  } catch {
+    return res;
+  }
+  if (!domain) return res;
+  const names = header.split(';').map((p) => p.slice(0, p.indexOf('=')).trim());
+  const duplicated = names.some((n, i) => n.includes('better-auth.') && names.indexOf(n) !== i);
+  const path = new URL(req.url).pathname;
+  const authStep = path === '/api/auth/magic-link/verify' || path === '/api/auth/sign-out';
+  if (!duplicated && !authStep && res.status !== 401) return res;
+  const secure = new URL(req.url).protocol === 'https:';
+  const out = new Response(res.body, res);
+  for (const base of AUTH_COOKIE_BASES) {
+    for (const name of [base, `__Secure-${base}`]) {
+      if (!names.includes(name)) continue;
+      out.headers.append('Set-Cookie', `${name}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax${secure || name.startsWith('__Secure-') ? '; Secure' : ''}`);
+    }
+  }
+  return out;
+}

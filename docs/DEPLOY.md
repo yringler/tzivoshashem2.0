@@ -181,7 +181,10 @@ be shared across `workers.dev`, and the Worker refuses `COOKIE_DOMAIN = "workers
 
 The Workers check the value at start-up: `COOKIE_DOMAIN` must be the app's own host or a parent of it (taken from
 `BETTER_AUTH_URL`), otherwise every request gets `503 server_misconfigured`. Changing `COOKIE_DOMAIN` signs
-everyone out once (their old cookies were host-only).
+everyone out once (their old cookies were host-only). A browser that kept such an old host-only cookie would send it before the
+shared one (same name, older), and Better Auth reads the first, so it would stay signed out even after a good magic
+link. Both Workers therefore expire host-only Better Auth cookies on sign-in, sign-out and any 401
+(`expireHostOnlyAuthCookies` in `packages/server/src/auth.ts`).
 
 ### One-time setup
 
