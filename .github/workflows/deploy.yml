@@ -59,20 +59,16 @@ jobs:
         working-directory: apps/sheets
         run: pnpm exec wrangler deploy
 
-      # The kids Worker (apps/kids) deploys only once the repository variable DEPLOY_KIDS is "true" (Settings →
-      # Secrets and variables → Actions → Variables), after its wrangler.toml has the real database_id and URLs.
       - name: Deploy kids Worker
-        if: vars.DEPLOY_KIDS == 'true'
         working-directory: apps/kids
         run: pnpm exec wrangler deploy
 
       # Generated ONCE, inside Cloudflare only (never stored in GitHub, never printed), and written to both Workers
       # in the same step (they share D1, so they must share the credentials key and the session-signing secret).
       # Never regenerated: losing the key makes stored Tzivos Hashem passwords undecryptable.
-      # Rotation = the "Rotate credentials key" workflow; first kids deploy on an existing install = "Pair kids app secrets".
+      # Rotation = the "Rotate credentials key" workflow. If the kids Worker has none of them yet (first kids deploy on
+      # an existing install), bootstrap pairs automatically: new values on both Workers, everyone signed out once.
       - name: Bootstrap generated secrets (only if missing)
-        env:
-          KIDS: ${{ vars.DEPLOY_KIDS }}
         run: .github/scripts/worker-secrets.sh bootstrap
 
       # Third-party keys live in GitHub secrets and are synced on every deploy (safe to overwrite).
@@ -81,7 +77,6 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
-          KIDS: ${{ vars.DEPLOY_KIDS }}
         run: |
           set -euo pipefail
           put() {
@@ -91,4 +86,4 @@ jobs:
           }
           put apps/sheets ANTHROPIC_API_KEY
           put apps/sheets RESEND_API_KEY
-          if [ "${KIDS:-}" = "true" ]; then put apps/kids RESEND_API_KEY; fi
+          put apps/kids RESEND_API_KEY
