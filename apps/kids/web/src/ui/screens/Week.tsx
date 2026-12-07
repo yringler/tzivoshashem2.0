@@ -51,8 +51,7 @@ function StarStrip(props: { childId: number; ws: number }) {
       </h2>
       <ul class="stars">
         {rows.map((r) => {
-          const count = Math.min(r.count, 5);
-          const name = `${plainName(itemLabel(r.item))}, ${count} ${S.starRowOf.en} 5`;
+          const name = `${plainName(itemLabel(r.item))}, ${r.count} ${S.starRowOf.en} ${r.dots.length}`;
           return (
           <li key={r.item.key}>
             <button type="button" class="star-row" aria-label={name} onClick={() => store.setState({ overlay: { kind: 'starRow', missionKey: r.item.key, weekStartJdn: props.ws } })}>
@@ -69,9 +68,6 @@ function StarStrip(props: { childId: number; ws: number }) {
                     </span>
                   );
                 })}
-              </span>
-              <span class="star-row__count" dir="ltr">
-                {r.reached ? <Icon name="star-big" state="done" size={30} /> : `${r.count}/5`}
               </span>
             </button>
           </li>

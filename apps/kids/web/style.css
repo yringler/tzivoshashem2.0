@@ -1050,8 +1050,7 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 
-.star-row .dots,
-.star-row__count {
+.star-row .dots {
   flex-shrink: 0;
 }
 
@@ -1120,11 +1119,6 @@ button:disabled {
   border-color: transparent;
   background: var(--locked);
   transform: scale(0.5);
-}
-
-.star-row__count {
-  min-inline-size: 2.5rem;
-  font-weight: 700;
 }
 
 .pesukim-row {

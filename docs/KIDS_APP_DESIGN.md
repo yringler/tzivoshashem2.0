@@ -56,7 +56,7 @@ Cell and item states the UI must handle:
 | Not on this day | cell `state: 'unavailable'` (הלל on Friday in the sample) | Tile is left out of that day |
 | Read-only | `weeklyCheckbox.disabled`, or `mechunachId != null` (tester-verified "Learn the 12 Pesukim", 36 rows in the sample) | Not in the fill flow; shown as a read-only "My Pesukim" shelf |
 | Date-limited | `activeRange {start,end}` on weekly items (חנוכה, מבצעים; the rally item is only the last two days) | Hidden until `isRangeActive()` in `core/sync.ts` is true |
-| Mandatory | `mandatory: true` | Small star on the tile; counts toward the "5 of 7" strip (§3.5) |
+| Mandatory | `mandatory: true` | Small star on the tile; gets a row in the Week tab's star-missions strip (§3.5) |
 
 Details that matter:
 
@@ -316,10 +316,10 @@ The second tab. It holds what belongs to the week as a whole.
 │  ‹ שבוע שעבר      השבוע · This week       │  week switcher: 3 positions, no further
 │      פרשת וישב · Dec 4–10 · כ"ד–ל' כסלו   │
 │                                          │
-│  ★ המשימות החשובות · Star missions        │  mandatory daily items, "5 of 7" strip
-│   icon  שחרית       ● ● ○ · · · ·   2/5  │  tap a row → opens that mission's days
-│   icon  תניא        ● ○ ● · · · ·   2/5  │
-│   icon  לישון בזמן  ○ ● ○ · · · ·   1/5  │
+│  ★ המשימות החשובות · Star missions        │  mandatory daily items, one dot per day
+│   icon  שחרית       ● ● ○ · · · ·        │  tap a row → opens that mission's days
+│   icon  תניא        ● ○ ● · · · ·        │
+│   icon  לישון בזמן  ○ ● ○ · · · ·        │
 │                                          │
 │  🗓 פעם בשבוע · Sometime this week         │  weekly items (kinds C and D)
 │  ╭────────╮ ╭────────╮ ╭────────╮        │
@@ -345,9 +345,9 @@ The second tab. It holds what belongs to the week as a whole.
 ```
 
 - **Star missions strip**: one row per mandatory daily mission, seven dots (done, not done, not yet,
-  not on this day) and a count toward 5. The official sheet prints a "5 of 7" sticker on mandatory daily
-  rows, so the target of 5 is taken from that. The exact rule the site uses to award the sticker is
-  unverified; show the count as plain progress and make no promise about a reward. Tapping a row opens
+  not on this day), each labeled with the Hebrew day letter above and the English initial below. No count
+  or target is shown: the official sheet's "5 of 7" sticker rule is unverified, so a "x/5" count was
+  dropped to avoid implying a goal. Add one back only with a clear statement of what it should mean. Tapping a row opens
   that mission across the week (seven large day buttons), which is the one place a child can catch up a
   single mission over several days.
 - **Weekly items**: same tile and number components as the day view. Shabbos-bound items are *not*
@@ -433,7 +433,6 @@ tappable, so a child can still add something they forgot.
 | "I'm done!" | Full-screen card: big star, "!כל הכבוד · Great job, Yosef!", a tally "today you reported 14 missions", [next] | Same card whether 3 or 23 are done; the number is stated without judgement |
 | Goal reached on a number | Star on the progress bar | — |
 | Medal or rank from the site | Card: "!קיבלת מדליה · Medal awarded!" or "!עלית בדרגה · Promoted!" | Only when `updateMedalsRanks` returns a `medal` or `rank`; see below |
-| Star mission reaches 5 of 7 | The row's count turns into a star | No promise of a sticker |
 
 Medal and rank cards: the response's inner fields are undocumented. Show a generic medal or rank icon
 and the fixed text. For a promotion, re-read `getChildren` and show the new `rank` name. Do not try to
@@ -1190,7 +1189,7 @@ Data and official site (several are already in `reference/docs/OPEN_QUESTIONS.md
 5. **`updateMedalsRanks` response fields**, and whether it persists awards or only reports them (#6).
    Until known: generic award cards, and it is called once per flush.
 6. **The "5 of 7" rule.** Is 5 the real threshold for every mandatory daily item, and is it per week?
-   The strip shows plain progress either way.
+   The strip shows no count until this is answered.
 7. **Do two simultaneous official-site sessions for one family conflict** (kids' Worker and scan Worker
    logged in at once)?
 8. **Does the official site tolerate this write volume** (up to ~200 marks per child per week, in small
