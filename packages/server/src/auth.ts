@@ -34,6 +34,8 @@ export interface AuthEnv {
   COOKIE_DOMAIN?: string;
   /** Extra origins Better Auth trusts (comma-separated, https:// only except localhost), e.g. the sibling app. */
   TRUSTED_ORIGINS?: string;
+  /** Optional Reply-To address for outgoing email. */
+  EMAIL_REPLY_TO?: string;
 }
 
 export class ConfigError extends Error {}
@@ -51,7 +53,7 @@ const isLocalUrl = (u: string): boolean => {
 export function emailSenderFor(env: AuthEnv, baseURL: string): EmailSender {
   if (env.RESEND_API_KEY) {
     if (!env.EMAIL_FROM) throw new ConfigError('EMAIL_FROM is not configured');
-    return new ResendSender(env.RESEND_API_KEY, env.EMAIL_FROM);
+    return new ResendSender(env.RESEND_API_KEY, env.EMAIL_FROM, env.EMAIL_REPLY_TO || undefined);
   }
   if (isLocalUrl(baseURL)) return new ConsoleSender();
   throw new ConfigError('Email is not configured (RESEND_API_KEY)');

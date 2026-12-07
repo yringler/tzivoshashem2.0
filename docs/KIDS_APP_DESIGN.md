@@ -1174,7 +1174,8 @@ Move files first with no behaviour change, keep tests green, then build `apps/ki
 
 Data and official site (several are already in `reference/docs/OPEN_QUESTIONS.md`):
 
-1. **Can past weeks be written, and how far back?** (#5) The whole "two weeks back" feature depends on
+1. **Resolved (owner, 2026-12-06): yes, the official site allows editing about 5–6 weeks back**, so the
+   2-week window is safe and the read-only fallback is only an edge case. Original question: **Can past weeks be written, and how far back?** (#5) The whole "two weeks back" feature depends on
    it. Until verified, the UI treats a past week as writable and switches it to "closed" when writes do
    not verify (§3.8). If past weeks turn out to be read-only, they become view-only by default.
 2. **Does `d=<jdn>` work for past weeks on `getMissionPage`?** (#4) `fetchWeek` already throws on a

@@ -45,9 +45,18 @@ in `apps/kids`. Generated secrets are created on the first deploy and never leav
    Paste both ids into `apps/sheets/wrangler.toml` (`[[d1_databases]] database_id` and `[[kv_namespaces]] id`). Also set
    these `[vars]` there:
 
-   - `BETTER_AUTH_URL`: the app's public URL, e.g. `https://tzivoshashem-paper.<subdomain>.workers.dev` or your
-     custom domain. Magic links point here, and requests from other origins are refused.
-   - `EMAIL_FROM`: e.g. `Mission Sheets <signin@yourdomain.org>`. Its domain must be verified in Resend (step 2).
+   - `BETTER_AUTH_URL`: the app's public URL, `https://missions.torahlearningtools.com`. It must match the
+     custom domain in `routes`. Magic links point here, and requests from other origins are refused.
+   - `EMAIL_FROM`: `Mission Sheets <admin@mail.torahlearningtools.com>`. In Resend (step 2), add and verify
+     the domain `mail.torahlearningtools.com` (not the apex), so the email DNS records stay off the main domain.
+   - `EMAIL_REPLY_TO`: `admin@torahlearningtools.com`. Replies to sign-in emails go here. The apex domain's
+     mail is hosted on Zoho, so its MX/SPF/DKIM records belong to Zoho; Resend's records live only under
+     `mail.torahlearningtools.com`, so the two don't overlap. Don't enable Cloudflare Email Routing on the apex:
+     it would replace Zoho's MX records.
+
+   The app is served on the Custom Domain `missions.torahlearningtools.com` (`routes` in `wrangler.toml`;
+   `workers_dev = false`). The zone `torahlearningtools.com` must be on the same Cloudflare account; the first
+   deploy creates the DNS record and certificate for the subdomain. Don't add a DNS record for it by hand.
    - `TIMEZONE`: "today" for the rule that future days are never written.
    - `AI_DAILY_USER_LIMIT` and `AI_DAILY_GLOBAL_LIMIT`: see *Cost controls* below.
 
@@ -65,7 +74,7 @@ in `apps/kids`. Generated secrets are created on the first deploy and never leav
 
    | Secret | Value |
    |---|---|
-   | `CLOUDFLARE_API_TOKEN` | A Cloudflare API token with **Account · Workers Scripts: Edit**, **Account · D1: Edit**, **Account · Workers KV Storage: Edit** and **Account · Account Settings: Read** |
+   | `CLOUDFLARE_API_TOKEN` | A Cloudflare API token with **Account · Workers Scripts: Edit**, **Account · D1: Edit**, **Account · Workers KV Storage: Edit** and **Account · Account Settings: Read**, plus **Zone · Workers Routes: Edit** on `torahlearningtools.com` (for the Custom Domain) |
    | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare dashboard → Workers & Pages → Account ID |
    | `ANTHROPIC_API_KEY` | from step 3 |
    | `RESEND_API_KEY` | from step 2 |
@@ -164,35 +173,35 @@ Migrations are still applied only by the sheets app's deploy.
 
 ### Where it lives: a sibling subdomain
 
-Put both apps on one domain you control, for example `sheets.example.org` and `kids.example.org` (Workers → the
-Worker → Settings → Domains & Routes → Add → Custom domain). With `COOKIE_DOMAIN = "example.org"` on **both**
-Workers, Better Auth sets the session cookie with `Domain=example.org`, so signing in on either app signs you in
-on both. Leave `COOKIE_DOMAIN` empty (the default) and each app keeps its own host-only cookie: everything works,
-the parent just signs in on each app separately. That is also what happens on `localhost` and on `*.workers.dev`
-(a cookie cannot be shared across `workers.dev`, and the Worker refuses `COOKIE_DOMAIN = "workers.dev"`).
+The kids app is served on `kids.torahlearningtools.com`, next to the sheets app on `missions.torahlearningtools.com`
+(both Cloudflare Custom Domains via `routes` in each `wrangler.toml`, `workers_dev = false`). With
+`COOKIE_DOMAIN = "torahlearningtools.com"` on **both** Workers, Better Auth sets the session cookie with
+`Domain=torahlearningtools.com`, so signing in on either app signs you in on both. Empty `COOKIE_DOMAIN` means
+host-only cookies (each app signs in separately); that is what `localhost` and `*.workers.dev` get (a cookie cannot
+be shared across `workers.dev`, and the Worker refuses `COOKIE_DOMAIN = "workers.dev"`).
 
 The Workers check the value at start-up: `COOKIE_DOMAIN` must be the app's own host or a parent of it (taken from
-`BETTER_AUTH_URL`), otherwise every request gets `503 server_misconfigured`. Changing `COOKIE_DOMAIN` later signs
+`BETTER_AUTH_URL`), otherwise every request gets `503 server_misconfigured`. Changing `COOKIE_DOMAIN` signs
 everyone out once (their old cookies were host-only).
 
 ### One-time setup
 
-1. **Custom domains**: attach `kids.example.org` to the kids Worker (after its first deploy, or create the route
-   first) and, to share sign-in, move the sheets Worker to `sheets.example.org` too.
-2. **`apps/kids/wrangler.toml`**: paste the **same** D1 `database_id` as `apps/sheets/wrangler.toml`, then set
-   `[vars]`:
+1. **Custom domain**: already configured: `routes = [{ pattern = "kids.torahlearningtools.com", custom_domain = true }]`
+   in `apps/kids/wrangler.toml`. Wrangler creates the DNS record and certificate on the first deploy (the
+   `CLOUDFLARE_API_TOKEN` already has Zone · Workers Routes: Edit on the zone).
+2. **`[vars]`**: already set in both files:
 
-   | Var | Example | What |
+   | Var | kids | sheets |
    |---|---|---|
-   | `BETTER_AUTH_URL` | `https://kids.example.org` | The kids app's public URL (magic links, origin checks). |
-   | `EMAIL_FROM` | `My Missions <signin@example.org>` | Sender of the kids app's sign-in emails (Resend-verified domain). |
-   | `TIMEZONE` | `America/New_York` | Fallback only; the phone sends its own date and time zone. |
-   | `COOKIE_DOMAIN` | `example.org` | Shared sign-in (see above). Empty = host-only cookies. |
-   | `TRUSTED_ORIGINS` | `https://sheets.example.org` | The other app's origin, comma-separated if more. `https://` only (or `http://localhost`). |
-   | `SHEETS_APP_URL` | `https://sheets.example.org` | Parent-area link for connect, disconnect and delete account. |
+   | `BETTER_AUTH_URL` | `https://kids.torahlearningtools.com` | `https://missions.torahlearningtools.com` |
+   | `EMAIL_FROM` | `My Missions <admin@mail.torahlearningtools.com>` | `Mission Sheets <admin@mail.torahlearningtools.com>` |
+   | `EMAIL_REPLY_TO` | `admin@torahlearningtools.com` | `admin@torahlearningtools.com` |
+   | `COOKIE_DOMAIN` | `torahlearningtools.com` | `torahlearningtools.com` |
+   | `TRUSTED_ORIGINS` | `https://missions.torahlearningtools.com` | `https://kids.torahlearningtools.com` |
+   | `SHEETS_APP_URL` | `https://missions.torahlearningtools.com` | – |
+   | `TIMEZONE` | fallback only; the phone sends its own date and zone | `America/New_York` |
 
-   In `apps/sheets/wrangler.toml` set `COOKIE_DOMAIN` to the same value and `TRUSTED_ORIGINS` to
-   `https://kids.example.org`. Commit both files.
+   Both use the same D1 `database_id`.
 3. **Cloudflare API token**: the existing token already covers a second Worker (Workers Scripts: Edit). If you
    restricted it to one Worker, widen it.
 4. **Turn it on**: GitHub → Settings → Secrets and variables → Actions → **Variables** → New repository variable

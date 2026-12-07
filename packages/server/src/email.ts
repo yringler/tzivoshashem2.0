@@ -18,6 +18,8 @@ export class ResendSender implements EmailSender {
   constructor(
     private readonly apiKey: string,
     private readonly from: string,
+    /** Where replies go; the From mailbox on the sending subdomain may have no inbox. */
+    private readonly replyTo?: string,
     private readonly fetchImpl: typeof fetch = (input, init) => fetch(input, init),
   ) {}
 
@@ -25,7 +27,14 @@ export class ResendSender implements EmailSender {
     const res = await this.fetchImpl('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: this.from, to: [email.to], subject: email.subject, text: email.text, html: email.html }),
+      body: JSON.stringify({
+        from: this.from,
+        to: [email.to],
+        ...(this.replyTo ? { reply_to: this.replyTo } : {}),
+        subject: email.subject,
+        text: email.text,
+        html: email.html,
+      }),
     });
     if (!res.ok) {
       // The body may echo the recipient; log only the status.

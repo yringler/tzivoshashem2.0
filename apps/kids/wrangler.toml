@@ -6,6 +6,10 @@ compatibility_date = "2026-11-25"
 # Better Auth needs AsyncLocalStorage (node:async_hooks).
 compatibility_flags = ["nodejs_compat"]
 
+# Cloudflare Custom Domain (zone torahlearningtools.com on the same account); Wrangler creates DNS + cert on deploy.
+routes = [{ pattern = "kids.torahlearningtools.com", custom_domain = true }]
+workers_dev = false
+
 [assets]
 directory = "web/dist"
 binding = "ASSETS"
@@ -15,21 +19,22 @@ run_worker_first = true
 [[d1_databases]]
 binding = "DB"
 database_name = "tzivoshashem"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "67ea0c75-c83b-4c8a-9087-f8eaab878995"
 # For local `--local` applies only; CI applies migrations through the sheets app.
 migrations_dir = "../../migrations"
 
 [vars]
-BETTER_AUTH_URL = "https://kids.example.org"
-EMAIL_FROM = "My Missions <signin@example.org>"
+BETTER_AUTH_URL = "https://kids.torahlearningtools.com"
+EMAIL_FROM = "My Missions <admin@mail.torahlearningtools.com>"
+EMAIL_REPLY_TO = "admin@torahlearningtools.com"
 # Fallback only (the client sends its own date and zone; see docs/KIDS_APP_PLAN.md §2.4).
 TIMEZONE = "America/New_York"
 # e.g. "example.org" once both apps are on one custom domain. Empty = host-only cookies.
-COOKIE_DOMAIN = ""
+COOKIE_DOMAIN = "torahlearningtools.com"
 # e.g. "https://sheets.example.org"
-TRUSTED_ORIGINS = ""
+TRUSTED_ORIGINS = "https://missions.torahlearningtools.com"
 # Parent-area links to connect/disconnect/delete.
-SHEETS_APP_URL = ""
+SHEETS_APP_URL = "https://missions.torahlearningtools.com"
 
 # Secrets (never in this file): BETTER_AUTH_SECRET, CREDENTIALS_KEY_V* (shared with the sheets Worker),
 # RESEND_API_KEY. No ANTHROPIC_API_KEY, no KV. Local development: .dev.vars.
