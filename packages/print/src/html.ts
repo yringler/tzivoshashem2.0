@@ -37,6 +37,14 @@ const bidi = (s: string): string => `<bdi dir="auto">${esc(s)}</bdi>`;
 
 export const DAY_NAMES_EN = ['Fri', 'Shabbos', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'] as const;
 export const DAY_LETTERS_HE = ['ו׳', 'ש״ק', 'א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳'] as const;
+/** Compact English day names for the narrow per-column day header. */
+export const DAY_ABBR_EN = ['Fri', 'Shab', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu'] as const;
+
+/** Hebrew day of month only, like כ״ד. */
+export function hebrewDayOfMonth(jdn: Jdn): string {
+  const d = dateFromJdn(jdn);
+  return gematriya(new HDate(new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())).getDate());
+}
 
 /** Hebrew date like כ״ד כסלו (no year, no niqqud). */
 export function hebrewDate(jdn: Jdn): string {
@@ -114,13 +122,13 @@ bdi { unicode-bidi: isolate }
 .sec { border-radius: 1.2mm; display: flex; align-items: center; padding: 0 2.5mm; font-weight: 700;
   font-size: 3.4mm; white-space: nowrap; overflow: hidden }
 .sec .cont { font-weight: 400; font-size: 2.6mm; margin-left: 2mm; opacity: .8 }
-.dh-col { text-align: center; display: flex; flex-direction: column; justify-content: center; align-items: center;
-  line-height: 1.12; border-radius: 1.2mm }
-.dh-col .en { font-size: 3mm; font-weight: 700; color: #111827 }
-.dh-col .he { font-size: 2.9mm; font-weight: 700; color: #1d4ed8 }
-.dh-col .hd { font-size: 2.5mm; color: #4b5563 }
+.dh-col { text-align: center; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+  line-height: 1.08; border-radius: 1mm; padding-bottom: 0.6mm; white-space: nowrap }
+.dh-col .en { font-size: 2.3mm; font-weight: 700; color: #111827 }
+.dh-col .he { font-size: 2.4mm; font-weight: 700; color: #1d4ed8 }
+.dh-col .hd { font-size: 2.2mm; color: #4b5563 }
 .dh-col.shabbos { background: #eef2ff }
-.dh-hint { display: flex; align-items: flex-end; font-size: 2.5mm; color: #6b7280; padding: 0 0 1mm 1mm }
+.dh-hint { display: flex; align-items: flex-end; font-size: 2.3mm; line-height: 1.2; color: #6b7280; padding: 0 1mm 1mm 1mm }
 .stripe { background: #f6f7f9; border-radius: 1mm }
 .lbl { display: flex; flex-direction: column; justify-content: center; padding-left: 1.5mm; overflow: hidden }
 .lbl .nm { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #111827; line-height: 1.2 }
@@ -166,7 +174,7 @@ function renderDecoration(d: Decoration, week: MissionWeek, byKey: Map<string, M
         .map((c) => {
           const jdn = week.weekStartJdn + c.dayIndex;
           const cls = c.dayIndex === 1 ? 'dh-col shabbos' : 'dh-col';
-          return `<div class="a ${cls}" style="${pos(c.rect)}"><span class="en">${DAY_NAMES_EN[c.dayIndex] ?? ''}</span><span class="he" dir="rtl">${esc(DAY_LETTERS_HE[c.dayIndex] ?? '')}</span><span class="hd" dir="rtl">${esc(hebrewDate(jdn))}</span></div>`;
+          return `<div class="a ${cls}" style="${pos(c.rect)}"><span class="en">${DAY_ABBR_EN[c.dayIndex] ?? ''}</span><span class="he" dir="rtl">${esc(DAY_LETTERS_HE[c.dayIndex] ?? '')}</span><span class="hd" dir="rtl">${esc(hebrewDayOfMonth(jdn))}</span></div>`;
         })
         .join('');
       return hint + cols;
@@ -181,7 +189,7 @@ function renderDecoration(d: Decoration, week: MissionWeek, byKey: Map<string, M
       if (!m) return '';
       const stripe = d.stripe % 2 === 1 ? `<div class="a stripe" style="${pos(d.rect)}"></div>` : '';
       const na = d.unavailable.map((u) => `<div class="a na" style="${pos(u.rect)}">${CROSS_SVG}</div>`).join('');
-      return stripe + missionLabel(m, d.labelRect, { showDesc: true, maxFont: 3.6 }) + na;
+      return stripe + missionLabel(m, d.labelRect, { showDesc: true, maxFont: 3.3 }) + na;
     }
     case 'dailyNumber': {
       const m = byKey.get(d.missionKey);
