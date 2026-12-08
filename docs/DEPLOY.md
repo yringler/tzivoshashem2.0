@@ -31,6 +31,9 @@ Pushes to `main` run `.github/workflows/deploy.yml`: install, `pnpm typecheck`, 
 DB --remote` and `wrangler deploy`, and `wrangler deploy` in `apps/kids`. Generated secrets are created on the first deploy and never leave Cloudflare
 (`.github/scripts/worker-secrets.sh`).
 
+A second workflow, `.github/workflows/deploy-relay.yml` (**Deploy relay**), deploys the tzivoshashem.com relay to Google
+Cloud Run and gives both Workers its URL and key; it runs only when `apps/relay` changes. See [RELAY.md](RELAY.md).
+
 ### One-time setup
 
 1. **Cloudflare resources** (from a computer with `pnpm install` done; `cd apps/sheets && pnpm exec wrangler login` first):
@@ -266,6 +269,12 @@ IPs are shared, and the requests don't come from a browser. Signs of this: "Coul
 (Login failed (HTTP 403))", or HTTP 503/429, or mission pages that come back as a challenge page. The CLI on a
 home computer still works (`th print`, `th scan`, see README). Don't try to get around the site's protection.
 This is a small nonprofit's server, and the app already writes slowly and only sends what changed.
+
+This does happen: the site answers every Worker request with 403. The fix is a small relay on Google Cloud Run that
+the Workers call instead, set up once with `scripts/setup-relay-gcp.sh` and deployed by the **Deploy relay** workflow
+(`.github/workflows/deploy-relay.yml`). See [RELAY.md](RELAY.md) for why, the security model, cost, setup, key
+rotation and how to turn it off. Without it (no `TH_RELAY_URL` / `TH_RELAY_KEY` Worker secrets) the Workers call the
+site directly.
 
 ## Security notes
 

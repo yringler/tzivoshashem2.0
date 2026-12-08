@@ -21,8 +21,10 @@ const VERSION = 1;
 const IV_BYTES = 12;
 const enc = new TextEncoder();
 const dec = new TextDecoder();
-const AAD_REQ = enc.encode('th-relay/v1/request');
-const AAD_RES = enc.encode('th-relay/v1/response:');
+/** TextEncoder output typed as ArrayBuffer-backed (Workers types widen it to ArrayBufferLike). */
+const utf8 = (text: string): Uint8Array<ArrayBuffer> => new Uint8Array(enc.encode(text));
+const AAD_REQ = utf8('th-relay/v1/request');
+const AAD_RES = utf8('th-relay/v1/response:');
 
 export type RelayMethod = 'GET' | 'POST';
 
@@ -127,7 +129,7 @@ interface RequestPlain {
 /** Worker side. `requestId` (the IV) is needed to open the response. */
 export async function sealRequest(key: CryptoKey, req: RelayRequest, now: number = Date.now()): Promise<{ wire: Uint8Array<ArrayBuffer>; requestId: Uint8Array<ArrayBuffer> }> {
   const plain: RequestPlain = { m: req.method, p: req.path, h: req.headers, b: req.body, t: now };
-  const { wire, iv } = await seal(key, enc.encode(JSON.stringify(plain)), AAD_REQ);
+  const { wire, iv } = await seal(key, utf8(JSON.stringify(plain)), AAD_REQ);
   return { wire, requestId: iv };
 }
 
@@ -160,7 +162,7 @@ interface ResponsePlain {
 /** Relay side: seal the upstream response, bound to the request it answers. */
 export async function sealResponse(key: CryptoKey, requestId: Uint8Array, res: RelayResponse): Promise<Uint8Array<ArrayBuffer>> {
   const plain: ResponsePlain = { s: res.status, h: res.headers, c: res.setCookies, b: bytesToBase64(res.body) };
-  return (await seal(key, enc.encode(JSON.stringify(plain)), concat(AAD_RES, requestId))).wire;
+  return (await seal(key, utf8(JSON.stringify(plain)), concat(AAD_RES, requestId))).wire;
 }
 
 /** Worker side. Throws RelayEnvelopeError('bad_envelope') if the response is not for this request or was tampered with. */
