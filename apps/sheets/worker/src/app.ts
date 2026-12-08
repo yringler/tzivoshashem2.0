@@ -19,7 +19,7 @@ import { ClaudeReadError, DEFAULT_MODEL, readNumbers, readOfficialSheet } from '
 import { base64ToBytes } from '@th/scan/png';
 import { AUTH_ROUTES, authBaseUrl, cookieDomainFor, createAuth, emailSenderFor, expireHostOnlyAuthCookies, sessionUser, type SessionUser } from '@th/server/auth';
 import type { EmailSender } from '@th/server/email';
-import type { SharedEnv } from '@th/server/env';
+import { relayFromEnv, type SharedEnv } from '@th/server/env';
 import { BASE_HEADERS, baseErrorResponse, html, HttpError, json, originGuard, readJson, withHeaders } from '@th/server/http';
 import { confirmPage } from '@th/server/pages';
 import { createSiteSessions, NOT_CONNECTED } from '@th/server/site';
@@ -46,7 +46,8 @@ export interface Env extends SharedEnv {
 export interface Deps {
   readNumbers: typeof readNumbers;
   readOfficialSheet: typeof readOfficialSheet;
-  newClient: () => TzivosHashemClient;
+  /** Gets the env so the client can go through the connection relay (TH_RELAY_URL / TH_RELAY_KEY). */
+  newClient: (env: SharedEnv) => TzivosHashemClient;
   now: () => Date;
   /** Email sender override (tests, demo). Default: Resend, or the console on localhost. */
   emailSender?: (env: Env, baseURL: string) => EmailSender;
@@ -56,7 +57,7 @@ export interface Deps {
 export const defaultDeps: Deps = {
   readNumbers,
   readOfficialSheet,
-  newClient: () => new TzivosHashemClient({ writeDelayMs: 250, rememberCredentials: false }),
+  newClient: (env) => new TzivosHashemClient({ writeDelayMs: 250, rememberCredentials: false, relay: relayFromEnv(env) }),
   now: () => new Date(),
   log: (m) => console.log(m),
 };

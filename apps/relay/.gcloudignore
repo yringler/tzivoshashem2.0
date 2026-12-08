@@ -1,0 +1,7 @@
+# Upload only what the Dockerfile needs. dist/ is prebuilt by `pnpm -F @th/relay build`.
+.gcloudignore
+.git
+.gitignore
+node_modules/
+src/
+tsconfig.json

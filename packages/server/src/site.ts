@@ -3,14 +3,14 @@
  * credentials only: a per-user TzivosHashemClient cached per isolate (bounded LRU + TTL, keyed by user id,
  * invalidated when the stored credential changes or disappears).
  */
-import { AuthError, type TzivosHashemClient } from '@th/core/client';
+import { AuthError, isAccessError, type TzivosHashemClient } from '@th/core/client';
 import { parseMissionPage } from '@th/core/parseMissionPage';
 import type { ChildId, Jdn, MissionWeek } from '@th/core/types';
 import type { SessionUser } from './auth.js';
 import { summarizeChildren, type ChildSummary } from './children.js';
 import { DecryptError, loadKeyRing, openPassword, sealPassword } from './crypto.js';
 import type { SharedEnv } from './env.js';
-import { HttpError, siteError } from './http.js';
+import { accessErrorLog, HttpError, siteError } from './http.js';
 import { TtlLru } from './lru.js';
 import * as store from './store.js';
 
@@ -20,13 +20,17 @@ const SITE_CACHE_TTL_MS = 20 * 60 * 1000;
 
 export const NOT_CONNECTED = 'Connect your Tzivos Hashem account first.';
 
-/** "Login failed (HTTP 200)" = the site answered but did not accept the credentials. Anything else = unreachable/blocked. */
-export const isRejection = (e: unknown): boolean => e instanceof AuthError && /\(HTTP 2\d\d\)/.test(e.message);
+/**
+ * "Login failed (HTTP 200)" = the site itself answered 2xx but did not accept the credentials. Anything else
+ * (unreachable, blocked by Cloudflare, a relay failure) is never a rejection: it must not read as "wrong password".
+ */
+export const isRejection = (e: unknown): boolean => e instanceof AuthError && !isAccessError(e) && /\(HTTP 2\d\d\)/.test(e.message);
 
 export { siteError };
 
 export interface SiteDeps {
-  newClient: () => TzivosHashemClient;
+  /** A fresh client for one user's session. Gets the env so it can use the relay (see relayFromEnv). */
+  newClient: (env: SharedEnv) => TzivosHashemClient;
   now: () => Date;
   log: (msg: string) => void;
 }
@@ -61,6 +65,12 @@ export function createSiteSessions(deps: SiteDeps): SiteSessions {
   const sites = new TtlLru<string, UserSite>(SITE_CACHE_MAX, SITE_CACHE_TTL_MS);
   const loggingIn = new Map<string, Promise<UserSite>>();
   const nowMs = (): number => deps.now().getTime();
+  /** Logs blocked / relay failures (status, cf-ray, cf-mitigated) so `wrangler tail` shows them, then maps the error. */
+  const failed = (e: unknown): Error => {
+    const line = accessErrorLog(e);
+    if (line) deps.log(line);
+    return siteError(e);
+  };
 
   async function loginSite(env: SharedEnv, user: SessionUser): Promise<UserSite> {
     const row = await store.getCredential(env.DB, user.id);
@@ -79,14 +89,14 @@ export function createSiteSessions(deps: SiteDeps): SiteSessions {
       deps.log(`credentials: cannot decrypt a row with key v${row.keyVersion} (${e.message})`);
       throw new HttpError(409, 'Please enter your Tzivos Hashem password again.', { code: 'reconnect' });
     }
-    const client = deps.newClient();
+    const client = deps.newClient(env);
     try {
       await client.login(user.email, password);
     } catch (e) {
       if (isRejection(e)) {
         throw new HttpError(409, 'tzivoshashem.com no longer accepts your saved password. Please enter it again.', { code: 'reconnect' });
       }
-      throw siteError(e);
+      throw failed(e);
     }
     const site: UserSite = { client, stamp: row.updatedAt, children: null };
     sites.set(user.id, site, nowMs());
@@ -117,13 +127,15 @@ export function createSiteSessions(deps: SiteDeps): SiteSessions {
       return await fn(s.client);
     } catch (e) {
       if (!(e instanceof AuthError)) throw e;
+      // Blocked / relay failure: logging in again cannot help (and would only hit the block again).
+      if (isAccessError(e)) throw failed(e);
       sites.delete(user.id);
       const again = await siteFor(env, user);
       try {
         return await fn(again.client);
       } catch (e2) {
-        if (e2 instanceof AuthError) sites.delete(user.id);
-        throw siteError(e2);
+        if (e2 instanceof AuthError && !isAccessError(e2)) sites.delete(user.id);
+        throw failed(e2);
       }
     }
   }
@@ -150,12 +162,12 @@ export function createSiteSessions(deps: SiteDeps): SiteSessions {
 
   async function connect(env: SharedEnv, user: SessionUser, password: string): Promise<'connected' | 'rejected'> {
     const ring = await loadKeyRing(env); // fail before contacting the site if keys are misconfigured
-    const client = deps.newClient();
+    const client = deps.newClient(env);
     try {
       await client.login(user.email, password);
     } catch (e) {
       if (isRejection(e)) return 'rejected';
-      throw siteError(e);
+      throw failed(e);
     }
     const now = nowMs();
     await store.putCredential(env.DB, user.id, await sealPassword(ring, user.id, password), now);

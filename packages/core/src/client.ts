@@ -8,12 +8,59 @@ import type {
   UpdateMedalsRanksResponse,
   WriteResponse,
 } from './types.js';
+import { RELAY_CONTENT_TYPE, RELAY_PATH, RelayKeyError, importRelayKey, openResponse, sealRequest, type RelayMethod } from './relayEnvelope.js';
 
 const BASE = 'https://tzivoshashem.com';
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36';
 
 export class AuthError extends Error {}
+
+/**
+ * tzivoshashem.com's Cloudflare protection blocked or challenged the request (not a wrong password, not an expired
+ * session). Extends AuthError so existing "could not reach the site" handling still applies, but it is never
+ * retried by re-logging in. The message carries only the status and the `cf-mitigated` / `cf-ray` values.
+ */
+export class SiteBlockedError extends AuthError {
+  constructor(
+    readonly status: number,
+    readonly cfMitigated: string | null,
+    readonly cfRay: string | null,
+  ) {
+    const parts = [`HTTP ${status}`];
+    if (cfMitigated) parts.push(`cf-mitigated: ${cfMitigated}`);
+    if (cfRay) parts.push(`cf-ray: ${cfRay}`);
+    super(`Blocked by tzivoshashem.com's Cloudflare protection (${parts.join(', ')})`);
+    this.name = 'SiteBlockedError';
+  }
+}
+
+/**
+ * The connection relay failed (it said so with `X-Relay-Error`, could not be reached, answered something we cannot
+ * open, or is misconfigured); the site itself gave no answer. Codes: the relay's own (`unauthorized`, `stale`,
+ * `replay`, `not_found`, `too_large`, `busy`, `upstream_timeout`, `upstream_unreachable`), `http_<status>` (a non-200 reply
+ * without `X-Relay-Error`), plus `unreachable` (fetch to the relay failed), `bad_response` (the sealed reply did not
+ * open: wrong key, tampered, or not an envelope) and `misconfigured` (bad relay URL or key).
+ * Extends AuthError like SiteBlockedError, and is likewise never retried by re-logging in.
+ */
+export class RelayError extends AuthError {
+  constructor(
+    readonly code: string,
+    readonly status: number | null = null,
+  ) {
+    super(`Connection relay error: ${code}${status !== null ? ` (HTTP ${status})` : ''}`);
+    this.name = 'RelayError';
+  }
+}
+
+/**
+ * Relay codes that mean the server's relay setup is wrong (key mismatch, clock skew, client/relay version mismatch),
+ * not a transient network problem. Everything else (upstream_*, unreachable, http_5xx) is "could not reach".
+ */
+export const RELAY_CONFIG_CODES: ReadonlySet<string> = new Set(['unauthorized', 'stale', 'replay', 'bad_response', 'not_found', 'too_large', 'misconfigured']);
+
+/** True for errors that re-logging in cannot fix (blocked by the site's firewall, relay failure). */
+export const isAccessError = (e: unknown): e is SiteBlockedError | RelayError => e instanceof SiteBlockedError || e instanceof RelayError;
 export class WriteError extends Error {}
 /** The site answered the write with an explicit `false`: it refused it (unlike an error page or a dropped connection). */
 export class WriteRefusedError extends WriteError {}
@@ -29,7 +76,34 @@ export interface ClientOptions {
    * The Worker passes false: it decrypts the stored password only at the moment it logs in.
    */
   rememberCredentials?: boolean;
+  /**
+   * Send every request through the connection relay (apps/relay) instead of straight to the site: each request is
+   * sealed with the shared AES key (relayEnvelope.ts) and POSTed to `url + RELAY_PATH`; the sealed reply is opened
+   * and handled exactly like a direct site response. Origin/Referer inside the envelope still name the site.
+   * `url` must be a bare `https://` origin (a trailing slash is tolerated), else RelayError('misconfigured') at
+   * construction. `key` is a CryptoKey or the base64 key (imported once, on first use; a bad one →
+   * RelayError('misconfigured')). The key never travels and is never logged.
+   */
+  relay?: { url: string; key: CryptoKey | string };
 }
+
+/** Validates and normalizes a relay base URL: `https:`, no credentials, no path beyond `/`, no query or fragment. */
+export function normalizeRelayUrl(raw: string): string {
+  let u: URL;
+  try {
+    u = new URL(raw.trim());
+  } catch {
+    throw new RelayError('misconfigured');
+  }
+  if (u.protocol !== 'https:' || u.username || u.password || u.pathname !== '/' || u.search || u.hash || raw.includes('?') || raw.includes('#')) {
+    throw new RelayError('misconfigured');
+  }
+  return u.origin;
+}
+
+/** Cloudflare challenge / block / error page markers (only checked on 403/503 text/html bodies). */
+const CF_PAGE_RE =
+  /Just a moment|Attention Required|cf-error|id="cf-wrapper"|challenge-platform|cf-browser-verification|Error 10(?:0\d|1\d|20)\b|Sorry, you have been blocked/i;
 
 /** Strip secrets from anything we might log. */
 export function redact(s: string): string {
@@ -68,7 +142,11 @@ const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
  * Portable: Node 22+ and Cloudflare Workers (global fetch/atob; uses Headers.getSetCookie when available).
  */
 export class TzivosHashemClient {
+  /** The site's origin: used for Origin/Referer and the print URL. */
   private readonly base: string;
+  /** Relay mode: the relay's origin and (lazily imported, once) key. Null = direct. */
+  private readonly relay: { url: string; key: CryptoKey | string } | null;
+  private relayKeyPromise: Promise<CryptoKey> | null = null;
   private readonly writeDelayMs: number;
   private readonly log: (msg: string) => void;
   private readonly cookies = new Map<string, string>();
@@ -77,6 +155,12 @@ export class TzivosHashemClient {
 
   constructor(opts: ClientOptions = {}) {
     this.base = opts.baseUrl ?? BASE;
+    if (opts.relay) {
+      if (!opts.relay.key) throw new RelayError('misconfigured');
+      this.relay = { url: normalizeRelayUrl(opts.relay.url), key: opts.relay.key };
+    } else {
+      this.relay = null;
+    }
     this.writeDelayMs = opts.writeDelayMs ?? 200;
     this.log = opts.log ?? (() => undefined);
     this.rememberCredentials = opts.rememberCredentials ?? true;
@@ -107,7 +191,10 @@ export class TzivosHashemClient {
 
   private storeSetCookies(res: Response): void {
     const h = res.headers as Headers & { getSetCookie?: () => string[] };
-    const list = h.getSetCookie?.() ?? (res.headers.get('set-cookie') ? [res.headers.get('set-cookie') as string] : []);
+    this.storeCookieLines(h.getSetCookie?.() ?? (res.headers.get('set-cookie') ? [res.headers.get('set-cookie') as string] : []));
+  }
+
+  private storeCookieLines(list: readonly string[]): void {
     for (const line of list) {
       const [pair] = line.split(';');
       if (!pair) continue;
@@ -121,7 +208,6 @@ export class TzivosHashemClient {
     path: string,
     init: { method?: 'GET' | 'POST'; form?: Record<string, string>; referer?: string; xhr?: boolean } = {},
   ): Promise<Response> {
-    const url = this.base + path;
     const headers: Record<string, string> = {
       'User-Agent': UA,
       Accept: '*/*',
@@ -140,10 +226,87 @@ export class TzivosHashemClient {
       body = new URLSearchParams(init.form).toString();
     }
 
-    this.log(`${init.method ?? 'GET'} ${redact(path)}`);
-    const res = await fetch(url, { method: init.method ?? 'GET', headers, body, redirect: 'manual' });
+    const method = init.method ?? 'GET';
+    this.log(`${method} ${redact(path)}${this.relay ? ' (via relay)' : ''}`);
+    if (this.relay) {
+      const { res, setCookies } = await this.viaRelay(this.relay.url, method, path, headers, body);
+      await this.checkAccess(res);
+      this.storeCookieLines(setCookies);
+      return res;
+    }
+    const res = await fetch(this.base + path, { method, headers, body, redirect: 'manual' });
+    await this.checkAccess(res);
     this.storeSetCookies(res);
     return res;
+  }
+
+  private relayKey(key: CryptoKey | string): Promise<CryptoKey> {
+    if (typeof key !== 'string') return Promise.resolve(key);
+    this.relayKeyPromise ??= importRelayKey(key).catch((e: unknown) => {
+      if (e instanceof RelayKeyError) throw new RelayError('misconfigured');
+      throw e;
+    });
+    return this.relayKeyPromise;
+  }
+
+  /**
+   * One request through the relay: seal, POST to `relay + RELAY_PATH`, open the sealed reply, and rebuild it as the
+   * site's own Response (Set-Cookie lines are returned separately and fed straight into the cookie jar, since a
+   * constructed Response may drop Set-Cookie headers).
+   */
+  private async viaRelay(
+    relayUrl: string,
+    method: RelayMethod,
+    path: string,
+    headers: Record<string, string>,
+    body: string | undefined,
+  ): Promise<{ res: Response; setCookies: string[] }> {
+    const key = await this.relayKey(this.relay?.key ?? '');
+    const lower = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v]));
+    const { wire, requestId } = await sealRequest(key, { method, path, headers: lower, body: body ?? null });
+    let outer: Response;
+    try {
+      outer = await fetch(relayUrl + RELAY_PATH, {
+        method: 'POST',
+        headers: { 'Content-Type': RELAY_CONTENT_TYPE },
+        body: wire,
+        redirect: 'manual',
+      });
+    } catch {
+      throw new RelayError('unreachable');
+    }
+    const ctype = (outer.headers.get('content-type') ?? '').split(';')[0]?.trim().toLowerCase();
+    if (outer.status !== 200 || ctype !== RELAY_CONTENT_TYPE) {
+      await outer.body?.cancel().catch(() => undefined);
+      const code = (outer.headers.get('x-relay-error') ?? '').trim().slice(0, 40).replace(/[^a-z0-9_-]/gi, '');
+      throw new RelayError(code || `http_${outer.status}`, outer.status);
+    }
+    let inner: Awaited<ReturnType<typeof openResponse>>;
+    try {
+      inner = await openResponse(key, requestId, new Uint8Array(await outer.arrayBuffer()));
+    } catch {
+      throw new RelayError('bad_response');
+    }
+    if (!Number.isInteger(inner.status) || inner.status < 200 || inner.status > 599) throw new RelayError('bad_response');
+    const nullBody = inner.status === 204 || inner.status === 205 || inner.status === 304;
+    const res = new Response(nullBody ? null : inner.body, { status: inner.status, headers: inner.headers });
+    return { res, setCookies: inner.setCookies };
+  }
+
+  /** Throws SiteBlockedError for Cloudflare blocks/challenges (direct, or the site's reply inside the relay envelope). */
+  private async checkAccess(res: Response): Promise<void> {
+    if (res.ok) return;
+    const cfMitigated = res.headers.get('cf-mitigated');
+    const cfRay = res.headers.get('cf-ray');
+    const clean = (v: string | null): string | null => (v ? v.trim().slice(0, 64).replace(/[^\w.-]/g, '') || null : null);
+    if (cfMitigated) {
+      await res.body?.cancel();
+      throw new SiteBlockedError(res.status, clean(cfMitigated), clean(cfRay));
+    }
+    if ((res.status === 403 || res.status === 503) && /text\/html/i.test(res.headers.get('content-type') ?? '')) {
+      const text = await res.clone().text();
+      if (CF_PAGE_RE.test(text.slice(0, 64 * 1024))) throw new SiteBlockedError(res.status, null, clean(cfRay));
+    }
   }
 
   // ───────────── auth ─────────────
@@ -175,7 +338,7 @@ export class TzivosHashemClient {
     try {
       return await fn();
     } catch (e) {
-      if (e instanceof AuthError && this.credentials) {
+      if (e instanceof AuthError && !isAccessError(e) && this.credentials) {
         await this.login(this.credentials.username, this.credentials.password);
         return fn();
       }
@@ -263,11 +426,21 @@ export class TzivosHashemClient {
 
   /** Recompute medals/rank (what the site calls after each write). Call once after a batch. */
   async updateMedalsRanks(childId: ChildId): Promise<UpdateMedalsRanksResponse> {
-    const res = await this.request('/ajax/updateMedalsRanks.php', {
-      method: 'POST',
-      form: { user: String(childId) },
-      referer: `${this.base}/mobile/missionsNew.html?id=${childId}`,
-    });
+    let res: Response;
+    try {
+      res = await this.request('/ajax/updateMedalsRanks.php', {
+        method: 'POST',
+        form: { user: String(childId) },
+        referer: `${this.base}/mobile/missionsNew.html?id=${childId}`,
+      });
+    } catch (e) {
+      // Best effort, like a non-JSON answer: a block here must not turn the writes already made into a failure.
+      if (isAccessError(e)) {
+        this.log(`updateMedalsRanks skipped: ${e.message}`);
+        return {};
+      }
+      throw e;
+    }
     try {
       return (await res.json()) as UpdateMedalsRanksResponse;
     } catch {

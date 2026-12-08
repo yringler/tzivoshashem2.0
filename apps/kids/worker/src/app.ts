@@ -11,7 +11,7 @@ import { weekStartFriday } from '@th/core/jdn';
 import { isWeekInWindow, kidsWindow } from '@th/core/kids';
 import { expireHostOnlyAuthCookies, sessionUser, type AuthEnv, type SessionUser } from '@th/server/auth';
 import type { EmailSender } from '@th/server/email';
-import type { SharedEnv } from '@th/server/env';
+import { relayFromEnv, type SharedEnv } from '@th/server/env';
 import { authFor, enforceRate, handleAuth, handleConnect } from '@th/server/handlers';
 import { html, json, originGuard, withHeaders } from '@th/server/http';
 import { KIDS_PAGE_CSP, confirmPage } from '@th/server/pages';
@@ -37,7 +37,8 @@ export interface Env extends SharedEnv {
 }
 
 export interface Deps {
-  newClient: () => TzivosHashemClient;
+  /** Gets the env so the client can go through the connection relay (TH_RELAY_URL / TH_RELAY_KEY). */
+  newClient: (env: SharedEnv) => TzivosHashemClient;
   now: () => Date;
   /** Email sender override (tests, demo). Default: Resend, or the console on localhost. */
   emailSender?: (env: AuthEnv, baseURL: string) => EmailSender;
@@ -47,7 +48,7 @@ export interface Deps {
 }
 
 export const defaultDeps: Deps = {
-  newClient: () => new TzivosHashemClient({ writeDelayMs: KIDS_SERVER.writeDelayMs, rememberCredentials: false }),
+  newClient: (env) => new TzivosHashemClient({ writeDelayMs: KIDS_SERVER.writeDelayMs, rememberCredentials: false, relay: relayFromEnv(env) }),
   now: () => new Date(),
   log: (m) => console.log(m),
 };

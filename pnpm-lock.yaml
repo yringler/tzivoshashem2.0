@@ -80,6 +80,12 @@ importers:
         specifier: workspace:*
         version: link:../../packages/testing
 
+  apps/relay:
+    dependencies:
+      '@th/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+
   apps/sheets:
     dependencies:
       '@anthropic-ai/sdk':

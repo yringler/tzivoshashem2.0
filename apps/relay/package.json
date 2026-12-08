@@ -1,0 +1,15 @@
+{
+  "name": "@th/relay",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Stateless HTTP relay on Google Cloud Run that forwards allow-listed calls from the Workers to tzivoshashem.com",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "esbuild src/main.ts --bundle --platform=node --target=node22 --format=esm --outfile=dist/server.mjs",
+    "start": "node dist/server.mjs"
+  },
+  "dependencies": {
+    "@th/core": "workspace:*"
+  }
+}

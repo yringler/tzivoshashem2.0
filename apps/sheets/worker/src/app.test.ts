@@ -4,6 +4,7 @@ import { bytesToB64 } from '@th/server/crypto';
 import { MemorySender } from '@th/server/email';
 import { FakeD1, MIGRATIONS_DIR } from '@th/testing/d1';
 import { childrenFor, createFakeSite, type FakeSite } from '@th/testing/fakeSite';
+import { createFakeRelay, FAKE_RELAY_KEY, FAKE_RELAY_URL } from '@th/testing/fakeRelay';
 import { childrenSample, missionPageHtml, sampleWeek, SAMPLE_CHILD_ID, SAMPLE_WEEK_START_JDN } from '@th/testing/samples';
 import { layoutHash } from '@th/core/parseMissionPage';
 import type { NumberReading } from '@th/scan/claude';
@@ -584,5 +585,67 @@ describe('AI cost controls', () => {
     expect(ok.status).toBe(200);
     expect(((await ok.json()) as { plan: { ops: WriteOp[] } }).plan.ops).toEqual([expect.objectContaining({ op: 'addDaily', jdn: SAMPLE_WEEK_START_JDN + 1 })]);
     expect((await app.fetch(req(JPEG(1600, 1200)), env)).status).toBe(429);
+  });
+});
+
+describe('tzivoshashem.com blocked / connection relay', () => {
+  const cfBlock = async (input: string | URL | Request): Promise<Response> => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (!url.startsWith('https://tzivoshashem.com/')) throw new TypeError(`unexpected fetch ${url}`);
+    return new Response('<!DOCTYPE html><title>Just a moment...</title>', {
+      status: 403,
+      headers: { 'Content-Type': 'text/html; charset=UTF-8', 'cf-mitigated': 'challenge', 'cf-ray': '8f1e2d3c4b5a6978-IAD' },
+    });
+  };
+  const relayEnv = (over: Partial<Record<string, string>> = {}): TestEnv => makeEnv({ TH_RELAY_URL: FAKE_RELAY_URL, TH_RELAY_KEY: FAKE_RELAY_KEY, ...over });
+
+  test('a Cloudflare 403 on connect → 502 with the "Cloudflare protection blocked" message, logged with cf-ray', async () => {
+    const app = createApp(deps());
+    const env = makeEnv();
+    const cookie = await signIn(app, env, A);
+    vi.stubGlobal('fetch', cfBlock);
+    const res = await connect(app, env, cookie, 'alice-pass');
+    expect(res.status).toBe(502);
+    const body = (await res.json()) as { error: string; code: string };
+    expect(body.code).toBe('site_unreachable');
+    expect(body.error).toMatch(/^tzivoshashem\.com's Cloudflare protection blocked the request \(HTTP 403, cf-mitigated: challenge, ray 8f1e2d3c4b5a6978-IAD\)/);
+    expect(body.error).not.toContain('alice-pass');
+    expect(logs).toContain('site blocked: HTTP 403 cf-mitigated=challenge cf-ray=8f1e2d3c4b5a6978-IAD');
+    expect(await env.DB.prepare('SELECT * FROM th_credential').first()).toBeNull();
+  });
+
+  test('with TH_RELAY_URL + TH_RELAY_KEY, connect and reads go through the relay', async () => {
+    const relay = createFakeRelay({ site: site.fetch });
+    const app = createApp(deps());
+    const env = relayEnv();
+    const cookie = await signIn(app, env, A);
+    vi.stubGlobal('fetch', relay.fetch);
+    expect((await connect(app, env, cookie, 'alice-pass')).status).toBe(200);
+    const kids = await app.fetch(get('/api/children', cookie), env);
+    expect(kids.status).toBe(200);
+    expect(relay.forwarded.map((f) => f.path.split('?')[0])).toEqual(['/mobile/reg/ajax/auth.php', '/mobile/reg/ajax/getChildren.php']);
+    expect(relay.outer.every((o) => o.url === `${FAKE_RELAY_URL}/v1/relay`)).toBe(true);
+  });
+
+  test('a relay key mismatch → 503 "not fully configured", never "wrong password"', async () => {
+    const relay = createFakeRelay({ site: site.fetch, key: btoa(String.fromCharCode(...new Uint8Array(32).fill(9))) });
+    const app = createApp(deps());
+    const env = relayEnv();
+    const cookie = await signIn(app, env, A);
+    vi.stubGlobal('fetch', relay.fetch);
+    const res = await connect(app, env, cookie, 'alice-pass');
+    expect(res.status).toBe(503);
+    expect(((await res.json()) as { error: string }).error).toBe('The server is not fully configured. Please tell the app owner.');
+    expect(site.logins).toEqual([]);
+    expect(logs).toContain('relay error: unauthorized HTTP 401');
+  });
+
+  test('an invalid TH_RELAY_URL → 503 "not fully configured" with no request sent', async () => {
+    const app = createApp(deps());
+    const env = relayEnv({ TH_RELAY_URL: 'https://th-relay.example.com/forward?to=x' });
+    const cookie = await signIn(app, env, A);
+    const res = await connect(app, env, cookie, 'alice-pass');
+    expect(res.status).toBe(503);
+    expect(site.logins).toEqual([]);
   });
 });

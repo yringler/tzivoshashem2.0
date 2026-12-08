@@ -1,0 +1,157 @@
+name: Deploy relay
+
+# Deploys apps/relay (the tzivoshashem.com relay, see docs/RELAY.md) to Google Cloud Run, then gives both Workers
+# its URL and the shared key. One-time GCP setup: scripts/setup-relay-gcp.sh. Auth: Workload Identity Federation.
+# The shared key lives only in GCP Secret Manager (th-relay-key) and in the two Workers' secrets; it is generated
+# here on the first run, never stored in GitHub, never printed, and only ever moved through pipes.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/relay/**
+      - packages/core/src/relayEnvelope.ts
+      - .github/workflows/deploy-relay.yml
+      - pnpm-lock.yaml
+  workflow_dispatch:
+    inputs:
+      rotate_key:
+        description: Generate a new shared key (relay and Workers disagree for a few seconds while it rolls out)
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-relay
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -F @th/relay typecheck
+      - run: pnpm exec vitest run apps/relay
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: read
+      id-token: write # GitHub OIDC token for Workload Identity Federation
+    env:
+      SERVICE: th-relay
+      REGION: us-east4
+      KEY_SECRET: th-relay-key
+      PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 10
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The Dockerfile copies the prebuilt dist/server.mjs; Cloud Build never runs pnpm.
+      - run: pnpm -F @th/relay build
+
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+
+      # The key is generated straight into Secret Manager (openssl | gcloud): it is never in a shell variable,
+      # a file, the log or GitHub. A new version is added only if there is no enabled one, or on rotate_key.
+      - name: Ensure shared key
+        id: key
+        env:
+          ROTATE: ${{ github.event_name == 'workflow_dispatch' && inputs.rotate_key }}
+        run: |
+          set -euo pipefail
+          set +x
+          enabled="$(gcloud secrets versions list "$KEY_SECRET" --project="$PROJECT_ID" \
+            --filter='state:ENABLED' --limit=1 --format='value(name)')"
+          if [ -z "$enabled" ] || [ "$ROTATE" = "true" ]; then
+            openssl rand -base64 32 | tr -d '\n' \
+              | gcloud secrets versions add "$KEY_SECRET" --project="$PROJECT_ID" --data-file=- --format='value(name)' >/dev/null
+            if [ -z "$enabled" ]; then echo "Generated the first $KEY_SECRET version"; else echo "Rotated $KEY_SECRET"; fi
+          else
+            echo "$KEY_SECRET already has a key"
+          fi
+          # The version number (not the key) the Workers will get; the new relay revision reads :latest = this one.
+          version="$(gcloud secrets versions describe latest --secret="$KEY_SECRET" --project="$PROJECT_ID" \
+            --format='value(name.basename())')"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Using $KEY_SECRET version $version"
+
+      - id: deploy
+        uses: google-github-actions/deploy-cloudrun@v3
+        with:
+          service: ${{ env.SERVICE }}
+          region: ${{ env.REGION }}
+          source: apps/relay
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          # --max-instances=1: the relay's replay cache is in memory, so one instance sees every request id.
+          flags: >-
+            --allow-unauthenticated
+            --min-instances=0
+            --max-instances=1
+            --concurrency=80
+            --cpu=1
+            --memory=256Mi
+            --timeout=30
+            --service-account=${{ vars.GCP_RUNTIME_SA }}
+            --cpu-throttling
+          secrets: |-
+            RELAY_KEY=${{ env.KEY_SECRET }}:latest
+
+      - name: Health check
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors --max-time 10 "${URL%/}/healthz"
+          echo
+
+      # Only after a healthy deploy. Relay secrets are not touched by the main Deploy workflow and survive
+      # `wrangler deploy`. Each `wrangler secret put` makes a new deployment of the Worker's current version.
+      - name: Give both Workers the relay URL and key
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+          VERSION: ${{ steps.key.outputs.version }}
+        run: |
+          set -euo pipefail
+          set +x
+          url="${URL%/}"
+          case "$url" in https://*) ;; *) echo "::error::Unexpected Cloud Run URL"; exit 1 ;; esac
+          for app in apps/sheets apps/kids; do
+            printf '%s' "$url" | (cd "$app" && pnpm exec wrangler secret put TH_RELAY_URL >/dev/null)
+            gcloud secrets versions access "$VERSION" --secret="$KEY_SECRET" --project="$PROJECT_ID" \
+              | (cd "$app" && pnpm exec wrangler secret put TH_RELAY_KEY >/dev/null)
+            echo "$app: TH_RELAY_URL and TH_RELAY_KEY (version $VERSION) set"
+          done
+          {
+            echo "### Relay deployed"
+            echo
+            echo "- URL: \`$url\` (healthz OK)"
+            echo "- Key: \`$KEY_SECRET\` version $VERSION, pushed to both Workers with the URL"
+          } >> "$GITHUB_STEP_SUMMARY"
