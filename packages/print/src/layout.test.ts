@@ -4,7 +4,7 @@ import { parseMissionPage, layoutHash } from '@th/core/parseMissionPage';
 import { FIDUCIAL_QUIET_MM, LAYOUT_VERSION, PAGE_LETTER, fiducialRect, type Rect, type SheetLayout } from '@th/core/layout';
 import { isPesukim } from '@th/core/missions';
 import type { MissionWeek } from '@th/core/types';
-import { buildLayout, planSheet } from './layout.js';
+import { COL_W, GEOM, buildLayout, planSheet } from './layout.js';
 
 const html = readFileSync('reference/samples/getMissionPage.response.html', 'utf8');
 const sampleWeek = (): MissionWeek => parseMissionPage(html, 10001);
@@ -43,7 +43,7 @@ describe('buildLayout (sample week)', () => {
     const l = await sampleLayout();
     expect(l.v).toBe(LAYOUT_VERSION);
     expect(l.page).toEqual({ w: PAGE_LETTER.w, h: PAGE_LETTER.h });
-    expect(l.pages).toBe(3);
+    expect(l.pages).toBe(2);
     for (const c of l.cells) expect(c.page).toBeGreaterThanOrEqual(0), expect(c.page).toBeLessThan(l.pages);
   });
 
@@ -71,12 +71,13 @@ describe('buildLayout (sample week)', () => {
     }
   });
 
-  it('uses boxes of at least 8 mm and 3-digit combs inside their field', async () => {
+  it('uses boxes of at least 6 mm (daily) / 8 mm (weekly) and 3-digit combs inside their field', async () => {
     const l = await sampleLayout();
     for (const c of l.cells) {
       if (c.kind === 'checkbox') {
-        expect(c.rect.w).toBeGreaterThanOrEqual(8);
-        expect(c.rect.h).toBeGreaterThanOrEqual(8);
+        const min = c.dayIndex === undefined ? 8 : 6;
+        expect(c.rect.w).toBeGreaterThanOrEqual(min);
+        expect(c.rect.h).toBeGreaterThanOrEqual(min);
       } else {
         expect(c.digitRects).toHaveLength(3);
         for (const d of c.digitRects) {
@@ -123,11 +124,43 @@ describe('buildLayout (sample week)', () => {
     expect(cellsOf('4:0')).toHaveLength(0); // "Say the 12 Pessukim" daily-number row
   });
 
-  it('aligns daily columns: same dayIndex ⇒ same x on every row', async () => {
+  it('aligns daily columns: same dayIndex ⇒ same x within each newspaper column', async () => {
     const l = await sampleLayout();
+    const colStep = COL_W + GEOM.colGap;
     const xs = new Map<number, Set<number>>();
-    for (const c of l.cells) if (c.kind === 'checkbox' && c.dayIndex !== undefined) (xs.get(c.dayIndex) ?? xs.set(c.dayIndex, new Set()).get(c.dayIndex))?.add(c.rect.x);
+    for (const c of l.cells) {
+      if (c.kind !== 'checkbox' || c.dayIndex === undefined) continue;
+      const col = c.rect.x >= GEOM.left + colStep ? 1 : 0;
+      const rel = Math.round((c.rect.x - col * colStep) * 100) / 100;
+      (xs.get(c.dayIndex) ?? xs.set(c.dayIndex, new Set()).get(c.dayIndex))?.add(rel);
+    }
+    expect(xs.size).toBe(7);
     for (const s of xs.values()) expect(s.size).toBe(1);
+  });
+
+  it('puts a day header above every column stretch of daily rows', async () => {
+    const plan = planSheet(sampleWeek());
+    const headers = plan.decorations.filter((d) => d.t === 'dayHeader');
+    for (const d of plan.decorations) {
+      if (d.t !== 'dailyRow') continue;
+      const above = headers.filter((h) => h.page === d.page && h.rect.x === d.rect.x && h.rect.y < d.rect.y);
+      expect(above.length, d.missionKey).toBeGreaterThan(0);
+      // Nothing but daily rows / section bands between the nearest header and this row.
+      const h = above.reduce((a, b) => (b.rect.y > a.rect.y ? b : a));
+      const between = plan.decorations.filter(
+        (x) => x.t === 'weeklyItem' && x.page === d.page && x.rect.x === d.rect.x && x.rect.y > h.rect.y && x.rect.y < d.rect.y,
+      );
+      expect(between, d.missionKey).toHaveLength(0);
+    }
+  });
+
+  it('keeps every row inside its column', async () => {
+    const plan = planSheet(sampleWeek());
+    for (const d of plan.decorations) {
+      if (d.t !== 'dailyRow' && d.t !== 'weeklyItem') continue;
+      expect(d.rect.w).toBeCloseTo(COL_W, 1);
+      expect(d.rect.y + d.rect.h).toBeLessThanOrEqual(GEOM.bottom + 1e-6);
+    }
   });
 
   it('round-trips through JSON', async () => {
