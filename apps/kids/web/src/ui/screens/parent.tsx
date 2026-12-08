@@ -1,6 +1,6 @@
 /** Parent gate and parent area (design §9.1). Friction for small children, not security. */
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { S, numberWords } from '../../content/strings.js';
+import { PRIVACY_URL, S, numberWords } from '../../content/strings.js';
 import { Icon } from '../../icons/Icon.js';
 import { closeParent, parentGatePassed, setLangMode, signOut, toggleMute, useApp } from '../../store/app.js';
 import { Label, Sheet } from '../bits.js';
@@ -125,6 +125,11 @@ export function ParentArea() {
               </a>
             </li>
           ) : null}
+          <li>
+            <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">
+              {S.privacyPolicy.en}
+            </a>
+          </li>
         </ul>
         <h3>{S.lastErrorTitle.en}</h3>
         {lastError ? (
