@@ -268,3 +268,57 @@ export function percentileInBox(g: GrayImage, x0: number, y0: number, x1: number
   }
   return 255;
 }
+
+/**
+ * 1-D sliding max/min over [i - r, i + r] along `n` samples spaced `stride` apart, starting at
+ * `off`. Monotonic deque: O(n) whatever r. `idx` is caller-provided scratch (length ≥ n).
+ */
+function slide1d(src: Uint8Array, dst: Uint8Array, off: number, n: number, stride: number, r: number, isMax: boolean, idx: Int32Array): void {
+  let head = 0;
+  let tail = 0;
+  const better = isMax ? (a: number, b: number) => a >= b : (a: number, b: number) => a <= b;
+  // Push samples 0..r before emitting output 0.
+  let next = 0;
+  for (let i = 0; i < n; i++) {
+    const hi = Math.min(n - 1, i + r);
+    for (; next <= hi; next++) {
+      const v = src[off + next * stride]!;
+      while (tail > head && better(v, src[off + idx[tail - 1]! * stride]!)) tail--;
+      idx[tail++] = next;
+    }
+    while (idx[head]! < i - r) head++;
+    dst[off + i * stride] = src[off + idx[head]! * stride]!;
+  }
+}
+
+function rankFilter(g: GrayImage, r: number, isMax: boolean): GrayImage {
+  const { width: w, height: h } = g;
+  if (r <= 0) return { width: w, height: h, data: g.data.slice() };
+  const tmp = new Uint8Array(w * h);
+  const out = new Uint8Array(w * h);
+  const idx = new Int32Array(Math.max(w, h));
+  for (let y = 0; y < h; y++) slide1d(g.data, tmp, y * w, w, 1, r, isMax, idx);
+  for (let x = 0; x < w; x++) slide1d(tmp, out, x, h, w, r, isMax, idx);
+  return { width: w, height: h, data: out };
+}
+
+/** Grayscale dilation: max over a (2r+1)² square. */
+export function maxFilter(g: GrayImage, r: number): GrayImage {
+  return rankFilter(g, Math.round(r), true);
+}
+
+/** Grayscale erosion: min over a (2r+1)² square. */
+export function minFilter(g: GrayImage, r: number): GrayImage {
+  return rankFilter(g, Math.round(r), false);
+}
+
+/**
+ * Grayscale morphological closing (dilate, then erode) with a (2r+1)² square. Removes dark
+ * features narrower than the square (pen strokes, a filled-in box, thin printed lines) and leaves
+ * everything else as it was — in particular large dark regions and the edges between lit and
+ * shaded paper, which a closing preserves exactly (it never moves an edge of a region bigger than
+ * the square). Used to estimate the paper brightness under every pixel.
+ */
+export function closing(g: GrayImage, r: number): GrayImage {
+  return minFilter(maxFilter(g, r), r);
+}

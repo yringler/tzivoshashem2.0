@@ -19,7 +19,7 @@ import { sampleWeek } from '@th/testing/samples';
 import { decodeImageBytes, decodeImageFile } from './decode-node.js';
 import { toGray } from './image.js';
 import { scanPage, scanPages } from './pipeline.js';
-import { PageCanvas, drawMark, makeRng, photograph, randomMarks } from './testing/synth.js';
+import { PageCanvas, drawMark, makeRng, photograph, randomMarks, type PhotoOptions } from './testing/synth.js';
 
 const hasPdftoppm = ((): boolean => {
   try {
@@ -92,6 +92,45 @@ describe('end-to-end with the real printed sheet', () => {
       });
     }
   }, 180_000);
+
+  // Uneven light. The old reader compared each box with the brightest paper within ~1 cm, so a box
+  // just inside a shadow edge read as fully inked. Each photo has a cast shadow and/or a dim, noisy
+  // exposure; a third of the empty boxes are coloured in solid to check a filled box still counts.
+  const lighting: [string, Partial<PhotoOptions>][] = [
+    ['hard shadow', { lightMin: 0.8, shadow: { depth: 0.55, softness: 0.01 } }],
+    ['soft shadow', { lightMin: 0.8, shadow: { depth: 0.6, softness: 0.05 } }],
+    ['razor-sharp shadow edge', { lightMin: 0.8, shadow: { depth: 0.6, softness: 0.002 } }],
+    ['dim room, shadow, vignette', { lightMin: 0.7, blur: 2, exposure: 0.5, shotNoise: 12, noise: 3, shadow: { depth: 0.5, softness: 0.02 }, vignette: 0.4 }],
+    ['very dim, noisy', { lightMin: 0.7, exposure: 0.42, shotNoise: 14, noise: 3 }],
+  ];
+  lighting.forEach(([name, light], n) => {
+    it(`ignores shading: ${name}`, async () => {
+      const png = await htmlToPng(html, 0, 254);
+      const [rgba] = await decodeImageBytes(new Uint8Array(png));
+      const canvas = PageCanvas.fromImage(toGray(rgba!), layout.page);
+      const marks = randomMarks(layout, 900 + n, 0);
+      let k = 0;
+      for (const [i, m] of marks) if (m === 'none' && layout.cells[i]!.kind === 'checkbox' && k++ % 3 === 0) marks.set(i, 'fill');
+      const rng = makeRng(910 + n);
+      layout.cells.forEach((cell, i) => {
+        if (cell.page === 0) drawMark(canvas, cell, marks.get(i) ?? 'none', rng);
+      });
+      const photo = photograph(canvas.img, layout.page, { seed: 920 + n, pageHeightPx: 3000, rotationDeg: 4, keystone: 0.05, jitter: 0.01, blur: 1, noise: 5, ...light });
+      const jpg = new Uint8Array(jpeg.encode({ width: photo.image.width, height: photo.image.height, data: photo.image.data }, 80).data);
+      const [decoded] = await decodeImageBytes(jpg);
+      const res = await scanPage(decoded!, resolve);
+      expect(res.warnings).toEqual([]);
+      const cells = layout.cells.map((c, i) => ({ c, i })).filter(({ c }) => c.page === 0);
+      cells.forEach(({ i }, j) => {
+        const r = res.readings[j]!;
+        if (r.kind !== 'checkbox') return;
+        const mark = marks.get(i) ?? 'none';
+        const label = `${name}: cell ${i} ${r.missionKey}/${r.dayIndex ?? '-'} mark=${mark} fill=${r.fillRatio.toFixed(3)}`;
+        if (mark === 'none') expect(r.decision, label).toBe('empty');
+        else if (mark === 'fill' || mark === 'check' || mark === 'x' || mark === 'scribble') expect(r.decision, label).not.toBe('empty');
+      });
+    }, 120_000);
+  });
 
   it.skipIf(!hasPdftoppm)('scans the printed PDF directly (decodeImageFile → scanPages): all cells empty', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'scan-e2e-'));
