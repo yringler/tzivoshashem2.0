@@ -106,8 +106,8 @@ bdi { unicode-bidi: isolate }
 .na { background: #e5e7eb; border: 0.3mm solid #d1d5db; border-radius: 0.7mm }
 .na svg { display: block; width: 100%; height: 100% }
 .hdr-org { font-size: 2.6mm; letter-spacing: 0.5mm; font-weight: 700; color: #1d4ed8; text-transform: uppercase }
-.hdr-name { font-size: 7.2mm; font-weight: 700; line-height: 1.1; color: #111827; white-space: nowrap }
-.hdr-name .he { margin-left: 3mm; color: #374151 }
+.hdr-name { font-weight: 700; line-height: 1.1; color: #111827; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; text-align: left; unicode-bidi: isolate }
 .hdr-week { font-size: 3.3mm; color: #374151; white-space: nowrap }
 .hdr-week b { color: #111827 }
 .pg { font-size: 2.6mm; color: #6b7280; text-align: right; white-space: nowrap }
@@ -237,9 +237,13 @@ async function renderPage(sheet: SheetInput, pageIndex: number, decorations: Dec
   const hx = 27;
   const hw = layout.qrRect.x - 3 - hx;
   const he = [child.firstHe, child.lastHe].filter((s): s is string => !!s && s.trim() !== '').join(' ');
-  const name = `${bidi(`${child.first} ${child.last}`.trim())}${he ? `<span class="he">${bidi(he)}</span>` : ''}`;
+  // Hebrew name only (English as fallback). Shrink to fit, then clip with an ellipsis so it can never
+  // run into the QR code: the box is exactly as wide as the gap and overflow is hidden.
+  const nameText = he || `${child.first} ${child.last}`.trim();
+  const nameFs = fitFont(nameText, hw, 7.2, 4.5);
+  const nameDir = /[\u0590-\u05FF]/.test(nameText) ? 'rtl' : 'ltr';
   parts.push(`<div class="a hdr-org" style="left:${mm(hx)};top:${mm(8.5)};width:${mm(hw)}">Tzivos Hashem · My Mission Report</div>`);
-  parts.push(`<div class="a hdr-name" style="left:${mm(hx)};top:${mm(12.5)};width:${mm(hw)}">${name}</div>`);
+  parts.push(`<div class="a hdr-name" dir="${nameDir}" style="left:${mm(hx)};top:${mm(12.5)};width:${mm(hw)};font-size:${mm(nameFs)}">${esc(nameText)}</div>`);
   parts.push(`<div class="a hdr-week" style="left:${mm(hx)};top:${mm(22)};width:${mm(hw)}">${weekLine(week)}</div>`);
   if (layout.pages > 1) {
     parts.push(`<div class="a pg" style="left:${mm(hx)};top:${mm(28.5)};width:${mm(hw)}">Page ${pageIndex + 1} of ${layout.pages}</div>`);
