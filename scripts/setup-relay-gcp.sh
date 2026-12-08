@@ -173,9 +173,18 @@ else
 fi
 POOL_NAME="projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${POOL_ID}"
 WIF_PROVIDER="${POOL_NAME}/providers/${PROVIDER_ID}"
-gcloud iam service-accounts add-iam-policy-binding "$DEPLOY_SA" \
-  --member="principalSet://iam.googleapis.com/${POOL_NAME}/attribute.repository/${GITHUB_REPO}" \
-  --role=roles/iam.workloadIdentityUser --condition=None >/dev/null
+# A pool created moments ago can take a minute or two to propagate; until then this binding fails with
+# PERMISSION_DENIED "(or it may not exist)". Retry for up to ~3 minutes before giving up.
+for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  if gcloud iam service-accounts add-iam-policy-binding "$DEPLOY_SA" \
+    --member="principalSet://iam.googleapis.com/${POOL_NAME}/attribute.repository/${GITHUB_REPO}" \
+    --role=roles/iam.workloadIdentityUser --condition=None >/dev/null 2>"${TMPDIR:-/tmp}/th-relay-wif.err"; then
+    break
+  fi
+  if [ "$attempt" = 12 ]; then cat "${TMPDIR:-/tmp}/th-relay-wif.err" >&2; exit 1; fi
+  echo "  waiting for the new identity pool to propagate (attempt ${attempt}/12)..."
+  sleep 15
+done
 echo "  ${DEPLOY_SA_NAME}: roles/iam.workloadIdentityUser -> ${GITHUB_REPO}"
 
 # ---------------------------------------------------------------------------------------------------------------------
