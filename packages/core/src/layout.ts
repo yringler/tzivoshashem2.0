@@ -52,7 +52,15 @@ export type Corner = 'tl' | 'tr' | 'br' | 'bl';
 export const FIDUCIAL_CORNERS: readonly Corner[] = ['tl', 'tr', 'br', 'bl'];
 
 /**
- * OpenCV DICT_4X4_50 ids 0..3, inner 4x4 data bits, row-major, 1 = WHITE, 0 = BLACK.
+ * Every fiducial id printed on a sheet: the four corners, then 4 = bottom middle and 5 = top, just
+ * left of the QR. The scanner needs 4 for a full perspective fit; the two extra markers mean one
+ * (or two) can be lost to a thumb, a shadow or the photo's edge and the fit is still exact. Sheets
+ * printed before ids 4 and 5 existed simply have none of them, and scan as before.
+ */
+export const FIDUCIAL_IDS: readonly number[] = [0, 1, 2, 3, 4, 5];
+
+/**
+ * OpenCV DICT_4X4_50 ids 0..5, inner 4x4 data bits, row-major, 1 = WHITE, 0 = BLACK.
  * Each marker is a 6x6 grid: a 1-module black border around these bits.
  * (Dumped from cv2.aruco.generateImageMarker.)
  */
@@ -61,6 +69,8 @@ export const ARUCO_4X4_50: readonly (readonly (readonly (0 | 1)[])[])[] = [
   [[0, 0, 0, 0], [1, 1, 1, 1], [1, 0, 0, 1], [1, 0, 1, 0]],
   [[0, 0, 1, 1], [0, 0, 1, 1], [0, 0, 1, 0], [1, 1, 0, 1]],
   [[1, 0, 0, 1], [1, 0, 0, 1], [0, 1, 0, 0], [0, 1, 1, 0]],
+  [[0, 1, 0, 1], [0, 1, 0, 0], [1, 0, 0, 1], [1, 1, 1, 0]],
+  [[0, 1, 1, 1], [1, 0, 0, 1], [1, 1, 0, 0], [1, 1, 0, 1]],
 ];
 
 /** Fiducial geometry: outer black square size and inset of its outer edge from the page edge. */
@@ -69,7 +79,7 @@ export const FIDUCIAL_INSET_MM = 8;
 /** Keep this much white around each fiducial (quiet zone), in mm. */
 export const FIDUCIAL_QUIET_MM = 3;
 
-/** Outer rect of fiducial `id` (0=tl,1=tr,2=br,3=bl) on a page of the given size. */
+/** Outer rect of fiducial `id` (0=tl, 1=tr, 2=br, 3=bl, 4=bottom middle, 5=top left of the QR). */
 export function fiducialRect(id: number, page: { w: number; h: number }): Rect {
   const s = FIDUCIAL_SIZE_MM;
   const i = FIDUCIAL_INSET_MM;
@@ -82,6 +92,9 @@ export function fiducialRect(id: number, page: { w: number; h: number }): Rect {
     case 1: return { x: right, y: top, w: s, h: s };
     case 2: return { x: right, y: bottom, w: s, h: s };
     case 3: return { x: left, y: bottom, w: s, h: s };
+    case 4: return { x: (page.w - s) / 2, y: bottom, w: s, h: s };
+    // Left of the QR (26 mm, 2 mm gap and a quiet zone from the top-right fiducial), with its own quiet zone.
+    case 5: return { x: right - FIDUCIAL_QUIET_MM - 2 - 26 - FIDUCIAL_QUIET_MM - s, y: top, w: s, h: s };
     default: throw new RangeError(`fiducial id ${id}`);
   }
 }
@@ -192,7 +205,12 @@ export interface CheckboxThresholds {
   numberBlank: number;
 }
 
-export const DEFAULT_THRESHOLDS: CheckboxThresholds = { empty: 0.06, checked: 0.15, numberBlank: 0.02 };
+/**
+ * Since the scanner estimates paper brightness per pixel and snaps each box to its printed outline,
+ * empty boxes read ~0.000 even in shadow or through a distorting lens, while a thin check drawn
+ * partly outside the box still reads ~0.12. Stray pencil dots stay at or below ~0.03.
+ */
+export const DEFAULT_THRESHOLDS: CheckboxThresholds = { empty: 0.03, checked: 0.08, numberBlank: 0.02 };
 
 /** Resolves a stored layout by hash; null if unknown. */
 export type LayoutResolver = (layoutHash: string) => Promise<SheetLayout | null>;

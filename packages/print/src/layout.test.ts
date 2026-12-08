@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseMissionPage, layoutHash } from '@th/core/parseMissionPage';
-import { FIDUCIAL_QUIET_MM, LAYOUT_VERSION, PAGE_LETTER, fiducialRect, type Rect, type SheetLayout } from '@th/core/layout';
+import { FIDUCIAL_IDS, FIDUCIAL_QUIET_MM, LAYOUT_VERSION, PAGE_LETTER, fiducialRect, type Rect, type SheetLayout } from '@th/core/layout';
 import { isPesukim } from '@th/core/missions';
 import type { MissionWeek } from '@th/core/types';
 import { COL_W, GEOM, buildLayout, planSheet } from './layout.js';
@@ -49,7 +49,7 @@ describe('buildLayout (sample week)', () => {
 
   it('keeps every cell on the page, clear of fiducial quiet zones, the QR and each other', async () => {
     const l = await sampleLayout();
-    const fids = [0, 1, 2, 3].map((i) => grow(fiducialRect(i, l.page), FIDUCIAL_QUIET_MM));
+    const fids = FIDUCIAL_IDS.map((i) => grow(fiducialRect(i, l.page), FIDUCIAL_QUIET_MM));
     for (const f of fids) expect(overlaps(f, l.qrRect)).toBe(false);
     for (const c of l.cells) {
       const r = c.rect;

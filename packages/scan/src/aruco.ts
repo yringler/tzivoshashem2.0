@@ -1,12 +1,12 @@
 /**
- * Minimal ArUco DICT_4X4_50 detector for the four page fiducials (ids 0..3). Pure TS.
+ * Minimal ArUco DICT_4X4_50 detector for the page fiducials (ids 0..5). Pure TS.
  *
  * Pipeline: (downscaled) blur → adaptive threshold at a few window sizes → 4-connected dark
  * components → convex hull → quad (diameter + two farthest points) → refine edges with sub-pixel
  * line fits on the full-resolution image → sample the 6×6 module grid → check the black border and
  * match the 4×4 payload in all four rotations (≤1 bit error).
  */
-import { ARUCO_4X4_50, type GrayImage } from '@th/core/layout';
+import { ARUCO_4X4_50, FIDUCIAL_IDS, type GrayImage } from '@th/core/layout';
 import {
   adaptiveThreshold,
   boxBlur,
@@ -33,7 +33,7 @@ export interface DetectedMarker {
 export interface DetectOptions {
   /** Detection runs on an image downscaled so its long side is ≤ this. Default 1600. */
   maxDetectDim?: number;
-  /** Only report these ids. Default [0,1,2,3]. */
+  /** Only report these ids. Default FIDUCIAL_IDS (corners 0..3 plus the mid-edge 4, 5). */
   ids?: readonly number[];
 }
 
@@ -42,7 +42,7 @@ const MARKER_GRID = 6;
 /** Detect fiducial markers in a grayscale image (any resolution). Best candidate per id. */
 export function detectMarkers(gray: GrayImage, opts: DetectOptions = {}): DetectedMarker[] {
   const maxDim = opts.maxDetectDim ?? 1600;
-  const wanted = opts.ids ?? [0, 1, 2, 3];
+  const wanted = opts.ids ?? FIDUCIAL_IDS;
   const factor = downscaleFactorFor(gray, maxDim);
   const small = boxBlur(downscale(gray, factor), 1);
   const ii = integralImage(small);
@@ -84,7 +84,9 @@ export function detectMarkers(gray: GrayImage, opts: DetectOptions = {}): Detect
         consider(m);
       }
     }
-    if (wanted.every((id) => best.has(id))) break;
+    // Stop early once everything is found — or once all four corners are, which is all an older
+    // sheet (printed before the mid-edge markers) has and enough for an exact fit on a new one.
+    if (wanted.every((id) => best.has(id)) || [0, 1, 2, 3].every((id) => best.has(id))) break;
   }
   return [...best.values()].sort((a, b) => a.id - b.id);
 }

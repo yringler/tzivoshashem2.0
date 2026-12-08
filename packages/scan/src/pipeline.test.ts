@@ -78,7 +78,7 @@ describe('scanPage on synthetic phone photos (hand-made layout)', () => {
     }
     const ph = photograph(raster, layout.page, { seed: 79, pageHeightPx: 2400, rotationDeg: 5, noise: 5, blur: 1 });
     const res = await scanPage(ph.image, resolverFor(layout));
-    expect(res.warnings.join(' ')).toMatch(/only 3 of 4 fiducials/);
+    expect(res.warnings.join(' ')).toMatch(/only 3 fiducials/);
     checkReadings(layout, 0, marks, res.readings);
   });
 

@@ -141,8 +141,9 @@ export class PageCanvas {
   }
 }
 
-export function drawFiducials(c: PageCanvas): void {
-  for (let id = 0; id < 4; id++) {
+/** Draw fiducials `ids` (default the four corners, like a sheet printed before ids 4 and 5). */
+export function drawFiducials(c: PageCanvas, ids: readonly number[] = [0, 1, 2, 3]): void {
+  for (const id of ids) {
     const r = fiducialRect(id, c.page);
     const m = r.w / 6;
     for (let row = 0; row < 6; row++) {

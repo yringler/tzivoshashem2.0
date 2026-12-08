@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import jpeg from 'jpeg-js';
 import { beforeAll, describe, expect, it } from 'vitest';
-import type { QrPayload, SheetLayout } from '@th/core/layout';
+import { fiducialRect, type QrPayload, type SheetLayout } from '@th/core/layout';
 import { layoutHash } from '@th/core/parseMissionPage';
 import type { MissionWeek } from '@th/core/types';
 import { embeddedFontCss } from '@th/print/fonts-node';
@@ -135,6 +135,31 @@ describe('end-to-end with the real printed sheet', () => {
       });
     }, 120_000);
   });
+
+  it('with a corner marker covered, the extra markers still give a full perspective fit', async () => {
+    const png = await htmlToPng(html, 0, 254);
+    const [rgba] = await decodeImageBytes(new Uint8Array(png));
+    const canvas = PageCanvas.fromImage(toGray(rgba!), layout.page);
+    const marks = randomMarks(layout, 950, 0);
+    const rng = makeRng(951);
+    layout.cells.forEach((cell, i) => {
+      if (cell.page === 0) drawMark(canvas, cell, marks.get(i) ?? 'none', rng);
+    });
+    const f = fiducialRect(0, layout.page);
+    canvas.fillRect({ x: f.x - 3, y: f.y - 3, w: f.w + 8, h: f.h + 8 }, 120); // a thumb over the top-left corner
+    const photo = photograph(canvas.img, layout.page, { seed: 952, pageHeightPx: 3000, rotationDeg: -5, keystone: 0.09, jitter: 0.012, lightMin: 0.7, blur: 1, noise: 5 });
+    const res = await scanPage(photo.image, resolve);
+    expect(res.warnings).toEqual([]); // 3 corners + 2 mid-edge markers: homography, not the affine fallback
+    const cells = layout.cells.map((c, i) => ({ c, i })).filter(({ c }) => c.page === 0);
+    cells.forEach(({ i }, j) => {
+      const r = res.readings[j]!;
+      if (r.kind !== 'checkbox') return;
+      const mark = marks.get(i) ?? 'none';
+      const label = `cell ${i} mark=${mark} fill=${r.fillRatio.toFixed(3)}`;
+      if (mark === 'none') expect(r.decision, label).toBe('empty');
+      else if (mark === 'check' || mark === 'x' || mark === 'scribble') expect(r.decision, label).toBe('checked');
+    });
+  }, 120_000);
 
   it.skipIf(!hasPdftoppm)('scans the printed PDF directly (decodeImageFile → scanPages): all cells empty', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'scan-e2e-'));
