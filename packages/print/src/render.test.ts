@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { decode } from 'fast-png';
 import jsQRModule from 'jsqr';
 import { parseMissionPage, layoutHash } from '@th/core/parseMissionPage';
-import { ARUCO_4X4_50, decodeQrPayload, fiducialRect, type SheetLayout } from '@th/core/layout';
+import { ARUCO_4X4_50, FIDUCIAL_IDS, decodeQrPayload, fiducialRect, type SheetLayout } from '@th/core/layout';
 import { buildLayout } from './layout.js';
 import { renderSheetsHtml, hebrewDate } from './html.js';
 import { embeddedFontCss } from './fonts-node.js';
@@ -86,7 +86,7 @@ describe('rendered sample sheet', () => {
   });
 
   it('puts the ArUco fiducials exactly where the layout says', () => {
-    for (let id = 0; id < 4; id++) {
+    for (const id of FIDUCIAL_IDS) {
       const r = fiducialRect(id, layout.page);
       const m = r.w / 6;
       // Border module (black) and every data module.

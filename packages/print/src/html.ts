@@ -7,7 +7,8 @@ import QRCode from 'qrcode';
 import { HDate, Locale, gematriya } from '@hebcal/core';
 import {
   ARUCO_4X4_50,
-  FIDUCIAL_CORNERS,
+  FIDUCIAL_IDS,
+  FIDUCIAL_QUIET_MM,
   encodeQrPayload,
   fiducialRect,
   type LayoutCell,
@@ -228,7 +229,7 @@ async function renderPage(sheet: SheetInput, pageIndex: number, decorations: Dec
   const parts: string[] = [];
 
   // Fiducials.
-  FIDUCIAL_CORNERS.forEach((_, id) => {
+  FIDUCIAL_IDS.forEach((id) => {
     parts.push(`<div class="a fid" style="${pos(fiducialRect(id, layout.page))}">${arucoSvg(id)}</div>`);
   });
 
@@ -243,7 +244,7 @@ async function renderPage(sheet: SheetInput, pageIndex: number, decorations: Dec
 
   // Header (between the top-left fiducial and the QR).
   const hx = 27;
-  const hw = layout.qrRect.x - 3 - hx;
+  const hw = fiducialRect(5, layout.page).x - FIDUCIAL_QUIET_MM - hx;
   const he = [child.firstHe, child.lastHe].filter((s): s is string => !!s && s.trim() !== '').join(' ');
   // Hebrew name only (English as fallback). Shrink to fit, then clip with an ellipsis so it can never
   // run into the QR code: the box is exactly as wide as the gap and overflow is hidden.
@@ -261,13 +262,20 @@ async function renderPage(sheet: SheetInput, pageIndex: number, decorations: Dec
   for (const d of decorations) if (d.page === pageIndex) parts.push(renderDecoration(d, week, byKey));
   for (const c of layout.cells) if (c.page === pageIndex) parts.push(renderCell(c));
 
-  // Footer between the bottom fiducials.
+  // Footer between the bottom fiducials, split around the bottom-middle one.
   const fy = layout.page.h - 8 - 14 + 1;
   const fx = 28;
+  const mid = fiducialRect(4, layout.page);
+  const leftW = mid.x - FIDUCIAL_QUIET_MM - fx;
+  const rightX = mid.x + mid.w + FIDUCIAL_QUIET_MM;
+  const rightW = layout.page.w - fx - rightX;
   parts.push(
-    `<div class="a foot" style="left:${mm(fx)};top:${mm(fy)};width:${mm(layout.page.w - 2 * fx)}">` +
-      `Use a dark pencil or pen. Mark inside the boxes only · Keep the corners and the QR code clean<br>` +
-      `<b>${STAR_SVG} = mandatory mission</b> · grey box = not today · <span style="color:#9ca3af">${esc(layout.layoutHash.slice(0, 8))}</span></div>`,
+    `<div class="a foot" style="left:${mm(fx)};top:${mm(fy)};width:${mm(leftW)}">` +
+      `Use a dark pencil or pen. Mark inside the boxes only.<br>Keep the black squares and the QR code clean.</div>`,
+  );
+  parts.push(
+    `<div class="a foot" style="left:${mm(rightX)};top:${mm(fy)};width:${mm(rightW)}">` +
+      `<b>${STAR_SVG} = mandatory mission</b> · grey box = not today<br><span style="color:#9ca3af">${esc(layout.layoutHash.slice(0, 8))}</span></div>`,
   );
 
   return `<section class="page">${parts.join('\n')}</section>`;

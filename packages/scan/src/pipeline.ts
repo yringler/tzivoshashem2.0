@@ -61,7 +61,7 @@ export function fitPage(markers: readonly DetectedMarker[], page: { w: number; h
     H = solveHomography(src, dst);
   } else {
     const missing = [0, 1, 2, 3].filter((id) => !markers.some((m) => m.id === id));
-    warnings.push(`only 3 of 4 fiducials found (missing id ${missing.join(',')}); using affine fit — perspective is not corrected`);
+    warnings.push(`only 3 fiducials found (missing corner id ${missing.join(',')}); using affine fit — perspective is not corrected, some boxes may need checking. Retake with every black square in the photo`);
     H = solveAffine(src, dst);
   }
   // Reprojection error measured in mm (scale image px → mm via the marker size).
@@ -74,7 +74,9 @@ export function fitPage(markers: readonly DetectedMarker[], page: { w: number; h
     se += (p.x - dst[i]!.x) ** 2 + (p.y - dst[i]!.y) ** 2;
   }
   const rmsMm = Math.sqrt(se / src.length) / pxPerMm;
-  if (rmsMm > 1) warnings.push(`fiducial fit is poor (RMS ${rmsMm.toFixed(2)} mm) — page may be curled or folded`);
+  // Each box snaps to its printed outline within ±3 mm (readCells), so ~1 mm of lens bend is
+  // harmless; with 6 markers a wide-angle photo routinely shows that much residual.
+  if (rmsMm > 2) warnings.push(`fiducial fit is poor (RMS ${rmsMm.toFixed(2)} mm) — page may be curled or folded`);
   return { H, markers: [...markers], rmsMm, warnings };
 }
 
@@ -97,7 +99,7 @@ export async function scanGray(gray: GrayImage, resolve: LayoutResolver, opts: S
   const markers = detectMarkers(gray);
   if (markers.length === 0) throw new Error('no fiducials found');
   if (markers.length < 3) {
-    throw new Error(`no fiducials found: only ${markers.length} of 4 corner markers detected (need at least 3) — make sure all four corners of the sheet are in the photo`);
+    throw new Error(`no fiducials found: only ${markers.length} black corner squares detected (need at least 3) — make sure all four corners of the sheet are in the photo`);
   }
 
   let fit = fitPage(markers, PAGE_LETTER);
