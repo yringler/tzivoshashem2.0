@@ -200,8 +200,8 @@ describe('outer routing', () => {
     expect(seen).toHaveLength(0);
   });
 
-  it('/healthz answers ok without a key or upstream call', async () => {
-    const r = await send('GET', '/healthz');
+  it('/health answers ok without a key or upstream call', async () => {
+    const r = await send('GET', '/health');
     expect(r.status).toBe(200);
     expect(r.body.toString()).toBe('ok');
     expect(seen).toHaveLength(0);
@@ -450,13 +450,13 @@ describe('logging', () => {
     await sendWire(wire);
     const { wire: bad } = await sealRequest(otherKey, GET_MISSIONS);
     await sendWire(bad);
-    await send('GET', '/healthz?probe=QUERYSECRET3');
+    await send('GET', '/health?probe=QUERYSECRET3');
 
     expect(logs).toHaveLength(4);
     expect(logs[0]).toMatch(/^POST \/v1\/relay 200 \d+ms auth$/);
     expect(logs[1]).toMatch(/^POST \/v1\/relay 404 \d+ms not_found$/);
     expect(logs[2]).toMatch(/^POST \/v1\/relay 401 \d+ms unauthorized$/);
-    expect(logs[3]).toMatch(/^GET \/healthz 200 \d+ms$/);
+    expect(logs[3]).toMatch(/^GET \/health 200 \d+ms$/);
     const all = logs.join('\n');
     for (const secret of [
       'QUERYSECRET',

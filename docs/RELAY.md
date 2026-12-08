@@ -79,7 +79,7 @@ to 6 active secret versions (rotations add versions, see below). The setup scrip
    run the printed `gh variable set` lines): `GCP_PROJECT_ID`, `GCP_WIF_PROVIDER`, `GCP_DEPLOY_SA`, `GCP_RUNTIME_SA`.
    They are not secret. The workflow reuses the existing secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 3. **Run "Deploy relay"** (Actions → Deploy relay → Run workflow, on `main`). It tests and builds the relay,
-   generates the key into Secret Manager (first run only), deploys to Cloud Run, checks `/healthz`, and then puts
+   generates the key into Secret Manager (first run only), deploys to Cloud Run, checks `/health`, and then puts
    `TH_RELAY_URL` and `TH_RELAY_KEY` on both Workers. From then on it runs by itself on pushes that change the relay.
 
 That's all. There is no key to generate by hand and nothing to copy. The main Deploy workflow does not touch the relay

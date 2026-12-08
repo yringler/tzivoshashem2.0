@@ -207,7 +207,8 @@ export function createRelayHandler(options: RelayOptions): RelayHandler {
     };
 
     void (async () => {
-      if (outerPath === '/healthz' && (method === 'GET' || method === 'HEAD')) {
+      // Not /healthz: Cloud Run's front end reserves paths ending in "z" and answers them with its own 404.
+      if (outerPath === '/health' && (method === 'GET' || method === 'HEAD')) {
         res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
         res.end(method === 'HEAD' ? undefined : 'ok');
         writeLog(200);
