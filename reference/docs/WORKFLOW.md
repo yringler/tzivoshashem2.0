@@ -49,4 +49,4 @@ response (`"1"`) doesn't prove persistence.
 ## Timing
 Daily boxes for a day don't exist until that day. Either scan once Thursday night (all 7 days exist)
 or scan repeatedly mid-week (diffing makes re-scans idempotent). Watch the week boundary: Friday
-starts a new week — pass `d=<jdn>` to target the sheet's week, not "current".
+starts a new week — pass `d=<that week's Thursday>` for a past week (omit `d` for the current week — see API.md).

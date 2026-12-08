@@ -4,15 +4,28 @@ import { isRangeActive } from './range.js';
 import { parseMissionPage, layoutHash } from './parseMissionPage.js';
 import type { ChildId, Jdn, Mission, MissionWeek, ScannedSheet, SyncPlan, WriteOp } from './types.js';
 
-/** The fetched page is not the week that was asked for (e.g. the server ignored `d=`). */
-export class WeekMismatchError extends Error {}
+import { WeekMismatchError } from './client.js';
+
+/** Re-exported: the fetched page is not the week that was asked for. */
+export { WeekMismatchError };
 
 /**
  * Fetch + parse a child's week. When `weekJdn` is given, verify the server actually returned that
  * week — if `d=` were ever ignored (OPEN_QUESTIONS #4) we must not write last week's paper onto this week.
  */
+/**
+ * A real week page links "previous" to the day before it starts. Anything else is the site's misaligned 7-day
+ * window (only special missions, no daily grid) — never print or sync against it.
+ */
+export function assertWholeWeek(week: MissionWeek): void {
+  if (week.previousWeekJdn !== null && week.previousWeekJdn !== week.weekStartJdn - 1) {
+    throw new WeekMismatchError(`The site returned a partial window (previous=${week.previousWeekJdn}), not the week starting ${week.weekStartJdn}`);
+  }
+}
+
 export async function fetchWeek(client: TzivosHashemClient, childId: ChildId, weekJdn?: Jdn): Promise<MissionWeek> {
   const week = parseMissionPage(await client.getMissionPageHtml(childId, weekJdn), childId);
+  assertWholeWeek(week);
   if (weekJdn !== undefined && week.weekStartJdn !== weekStartFriday(weekJdn)) {
     throw new WeekMismatchError(`Asked for the week of JDN ${weekJdn} but the site returned the week starting ${week.weekStartJdn}`);
   }

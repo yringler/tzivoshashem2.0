@@ -8,11 +8,22 @@ import type {
   UpdateMedalsRanksResponse,
   WriteResponse,
 } from './types.js';
+import { weekStartFriday } from './jdn.js';
 import { RELAY_CONTENT_TYPE, RELAY_PATH, RelayKeyError, importRelayKey, openResponse, sealRequest, type RelayMethod } from './relayEnvelope.js';
 
 const BASE = 'https://tzivoshashem.com';
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36';
+
+/** The site returned (or can only return) a different week than the one asked for. */
+export class WeekMismatchError extends Error {}
+
+/** JDN from the mission page's `<a id="previous" … href="…&d=<jdn>">`; null if absent. */
+export function previousWeekLinkJdn(html: string): Jdn | null {
+  const tag = /<a\b[^>]*\bid=["']previous["'][^>]*>/i.exec(html)?.[0];
+  const m = tag ? /[?&;]d=(\d+)/.exec(tag) : null;
+  return m ? Number(m[1]) : null;
+}
 
 export class AuthError extends Error {}
 
@@ -371,10 +382,36 @@ export class TzivosHashemClient {
   }
 
   /** Raw HTML of the mission week. `weekJdn` = any day in the target week; omit for current. */
+  /**
+   * Raw HTML of a whole Fri→Thu mission week. `weekJdn` = any day in the target week; omit for the current week.
+   *
+   * The site's `d=` is the LAST day of a 7-day window, not "a day in the week":
+   *  - no `d`                       → the current week (Fri→Thu), full page;
+   *  - `d` = Thursday of a PAST week → that week, full page;
+   *  - any other `d` (incl. this week's not-yet-arrived Thursday, which is clamped to today) → a misaligned window
+   *    holding only the date-ranged special missions — no daily grid, no regular weekly sections.
+   * A real week page's "previous" link points at the day before it starts; a misaligned one points at d−7. So we
+   * try the current week first, then the past-week form, and accept only a page whose previous link is start−1.
+   * Future weeks can't be served by the site at all → WeekMismatchError.
+   */
   async getMissionPageHtml(childId: ChildId, weekJdn?: Jdn): Promise<string> {
+    if (weekJdn === undefined) return this.fetchMissionPage(childId);
+    const start = weekStartFriday(weekJdn);
+    const current = await this.fetchMissionPage(childId);
+    if (previousWeekLinkJdn(current) === start - 1) return current;
+    const past = await this.fetchMissionPage(childId, start + 6);
+    if (previousWeekLinkJdn(past) === start - 1) return past;
+    const cur = previousWeekLinkJdn(current);
+    throw new WeekMismatchError(
+      `The site has no page for the week starting JDN ${start}` +
+        (cur !== null && start > cur + 1 ? ' (future weeks open on their Friday)' : ''),
+    );
+  }
+
+  private async fetchMissionPage(childId: ChildId, d?: Jdn): Promise<string> {
     return this.withReauth(async () => {
       const q = new URLSearchParams({ id: String(childId), daily: 'false', desktop: 'true' });
-      if (weekJdn !== undefined) q.set('d', String(weekJdn));
+      if (d !== undefined) q.set('d', String(d));
       const res = await this.request(`/mobile/getMissionPage.php?${q.toString()}`, {
         referer: `${this.base}/mobile/missionsNew.html?id=${childId}`,
       });

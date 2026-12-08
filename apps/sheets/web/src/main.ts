@@ -56,7 +56,6 @@ function weekSelect(name: string): HTMLSelectElement {
     { name, class: 'big' },
     h('option', { value: String(currentWeekJdn - 7) }, `Last week (${weekLabel(currentWeekJdn - 7)})`),
     h('option', { value: String(currentWeekJdn), selected: true }, `This week (${weekLabel(currentWeekJdn)})`),
-    h('option', { value: String(currentWeekJdn + 7) }, `Next week (${weekLabel(currentWeekJdn + 7)})`),
   );
 }
 

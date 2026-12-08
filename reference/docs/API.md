@@ -51,7 +51,7 @@ Query:
 | `id` | child `user_id` |
 | `daily` | `false` |
 | `desktop` | `true` |
-| `d` | optional — any day-ID (JDN) inside the target week; omit for current week |
+| `d` | optional — the **last day (JDN) of a 7-day window**. Only two forms return a real week: omit `d` → current week; `d` = Thursday of a **past** week → that week. Any other `d` (incl. the current week's future Thursday, clamped to today) → a misaligned window with only date-ranged special missions and no daily grid. A real page's `#previous` link = weekStart − 1. |
 
 Response: an HTML **fragment** (~280 KB) containing every mission, its task/day IDs and current
 state. See MISSION_PAGE.md and `samples/getMissionPage.response.html`.

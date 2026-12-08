@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { AuthError, RelayError, SiteBlockedError, TzivosHashemClient, WriteError, normalizeRelayUrl, redact } from './client.js';
+import { AuthError, RelayError, SiteBlockedError, TzivosHashemClient, WriteError, normalizeRelayUrl, redact, previousWeekLinkJdn, WeekMismatchError } from './client.js';
 import { childrenSample, missionPageHtml } from '@th/testing/samples';
 import { createFakeRelay, FAKE_RELAY_KEY, FAKE_RELAY_URL, type FakeRelay } from '@th/testing/fakeRelay';
 import { importRelayKey } from './relayEnvelope.js';
@@ -131,14 +131,34 @@ describe('reads + reauth', () => {
     expect(calls).toHaveLength(0);
   });
 
-  test('getMissionPageHtml URL: id, daily=false, desktop=true, optional d', async () => {
+  test('getMissionPageHtml URL: id, daily=false, desktop=true; no d for the current week', async () => {
     const c = await loggedIn();
     routes.push(() => respond(missionPageHtml()), () => respond(missionPageHtml()));
     await c.getMissionPageHtml(10001);
-    await c.getMissionPageHtml(10001, 2461378);
+    // Sample = week starting 2461379 (previous link d=2461378): asking for any day in it needs no `d`.
+    await c.getMissionPageHtml(10001, 2461381);
     expect(calls[1]?.url).toBe(`${BASE}/mobile/getMissionPage.php?id=10001&daily=false&desktop=true`);
-    expect(calls[2]?.url).toBe(`${BASE}/mobile/getMissionPage.php?id=10001&daily=false&desktop=true&d=2461378`);
+    expect(calls[2]?.url).toBe(`${BASE}/mobile/getMissionPage.php?id=10001&daily=false&desktop=true`);
+    expect(calls).toHaveLength(3);
     expect(calls[1]?.method).toBe('GET');
+  });
+
+  test('getMissionPageHtml past week: d = that week\'s Thursday (d is the END of the site\'s 7-day window)', async () => {
+    const c = await loggedIn();
+    const lastWeek = missionPageHtml().replace('id=10001&d=2461378', 'id=10001&d=2461371');
+    routes.push(() => respond(missionPageHtml()), () => respond(lastWeek));
+    // Ask with the Friday (what the UI sends) — must still request the Thursday.
+    const html = await c.getMissionPageHtml(10001, 2461372);
+    expect(html).toBe(lastWeek);
+    expect(calls[2]?.url).toBe(`${BASE}/mobile/getMissionPage.php?id=10001&daily=false&desktop=true&d=2461378`);
+    expect(previousWeekLinkJdn(html)).toBe(2461371);
+  });
+
+  test('getMissionPageHtml rejects a week the site cannot serve (misaligned window / future week)', async () => {
+    const c = await loggedIn();
+    const stub = missionPageHtml().replace('id=10001&d=2461378', 'id=10001&d=2461375');
+    routes.push(() => respond(missionPageHtml()), () => respond(stub));
+    await expect(c.getMissionPageHtml(10001, 2461386)).rejects.toBeInstanceOf(WeekMismatchError);
   });
 
   test('re-logs in once when the session looks expired, then retries', async () => {

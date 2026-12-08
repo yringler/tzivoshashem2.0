@@ -5,6 +5,7 @@
  */
 import { AuthError, isAccessError, type TzivosHashemClient } from '@th/core/client';
 import { parseMissionPage } from '@th/core/parseMissionPage';
+import { assertWholeWeek } from '@th/core/sync';
 import type { ChildId, Jdn, MissionWeek } from '@th/core/types';
 import type { SessionUser } from './auth.js';
 import { summarizeChildren, type ChildSummary } from './children.js';
@@ -157,7 +158,9 @@ export function createSiteSessions(deps: SiteDeps): SiteSessions {
 
   async function fetchWeek(env: SharedEnv, user: SessionUser, childId: ChildId, weekJdn: Jdn | undefined): Promise<MissionWeek> {
     const pageHtml = await withSite(env, user, (c) => c.getMissionPageHtml(childId, weekJdn));
-    return parseMissionPage(pageHtml, childId);
+    const week = parseMissionPage(pageHtml, childId);
+    assertWholeWeek(week);
+    return week;
   }
 
   async function connect(env: SharedEnv, user: SessionUser, password: string): Promise<'connected' | 'rejected'> {

@@ -154,14 +154,15 @@ describe('commands (mocked site)', () => {
     expect(urls.some((u) => u.startsWith('/mobile/getMissionPage.php'))).toBe(false);
   });
 
-  test('th week --week yyyy-mm-dd passes d=<jdn>', async () => {
+  test('th week --week yyyy-mm-dd in the current week fetches without d (the site cannot address it by d)', async () => {
     expect(await runWeek(['10001', '--week', '2026-12-06'])).toBe(0);
-    expect(urls).toContain('/mobile/getMissionPage.php?id=10001&daily=false&desktop=true&d=2461381');
+    expect(urls).toContain('/mobile/getMissionPage.php?id=10001&daily=false&desktop=true');
+    expect(urls.some((u) => u.includes('getMissionPage') && u.includes('&d='))).toBe(false);
     expect(out.join('\n')).toContain('Report Missions');
   });
 
   test('th week fails when the site returns another week than asked', async () => {
-    await expect(runWeek(['10001', '--week', '2026-11-27'])).rejects.toThrow(/returned the week starting 2461379/);
+    await expect(runWeek(['10001', '--week', '2026-11-27'])).rejects.toThrow(/no page for the week starting JDN 2461372/);
   });
 
   test('th mark --dry-run makes no write', async () => {
