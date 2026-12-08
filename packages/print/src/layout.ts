@@ -20,6 +20,7 @@ import {
   type Rect,
   type SheetLayout,
 } from '@th/core/layout';
+import { isPesukim } from '@th/core/missions';
 import type { DailyMission, Mission, MissionWeek } from '@th/core/types';
 
 // ───────────────────────── geometry constants ─────────────────────────
@@ -100,8 +101,9 @@ export interface SheetPlan {
 const r2 = (n: number): number => Math.round(n * 100) / 100;
 const rect = (x: number, y: number, w: number, h: number): Rect => ({ x: r2(x), y: r2(y), w: r2(w), h: r2(h) });
 
-/** Is this mission printed at all? Read-only (disabled) weekly checkboxes are skipped. */
+/** Is this mission printed at all? 12 Pesukim items and read-only (disabled) weekly checkboxes are skipped. */
 export function isPrintable(m: Mission): boolean {
+  if (isPesukim(m)) return false;
   return !(m.kind === 'weeklyCheckbox' && m.disabled);
 }
 

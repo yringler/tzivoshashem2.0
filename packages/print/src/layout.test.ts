@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseMissionPage, layoutHash } from '@th/core/parseMissionPage';
-import { FIDUCIAL_QUIET_MM, PAGE_LETTER, fiducialRect, type Rect, type SheetLayout } from '@th/core/layout';
+import { FIDUCIAL_QUIET_MM, LAYOUT_VERSION, PAGE_LETTER, fiducialRect, type Rect, type SheetLayout } from '@th/core/layout';
+import { isPesukim } from '@th/core/missions';
 import type { MissionWeek } from '@th/core/types';
 import { buildLayout, planSheet } from './layout.js';
 
@@ -40,7 +41,7 @@ describe('buildLayout (sample week)', () => {
 
   it('has the expected page count and metadata', async () => {
     const l = await sampleLayout();
-    expect(l.v).toBe(1);
+    expect(l.v).toBe(LAYOUT_VERSION);
     expect(l.page).toEqual({ w: PAGE_LETTER.w, h: PAGE_LETTER.h });
     expect(l.pages).toBe(3);
     for (const c of l.cells) expect(c.page).toBeGreaterThanOrEqual(0), expect(c.page).toBeLessThan(l.pages);
@@ -94,7 +95,10 @@ describe('buildLayout (sample week)', () => {
     const cellsOf = (key: string) => l.cells.filter((c) => c.missionKey === key);
     for (const m of week.missions) {
       const cs = cellsOf(m.key);
-      if (m.kind === 'weeklyCheckbox') {
+      if (isPesukim(m)) {
+        expect(cs).toHaveLength(0);
+        expect(l.missions.some((x) => x.key === m.key)).toBe(false);
+      } else if (m.kind === 'weeklyCheckbox') {
         if (m.disabled) {
           expect(cs).toHaveLength(0);
           expect(l.missions.some((x) => x.key === m.key)).toBe(false);
@@ -115,7 +119,8 @@ describe('buildLayout (sample week)', () => {
     // Sample specifics: הלל (2:4) is unavailable on Friday; future days are still cells.
     expect(cellsOf('2:4').map((c) => c.dayIndex)).toEqual([1, 2, 3, 4, 5, 6]);
     expect(cellsOf('0:0').map((c) => c.dayIndex)).toEqual([0, 1, 2, 3, 4, 5, 6]);
-    expect(l.missions.filter((m) => m.section === 'Learn the 12 Pesukim')).toHaveLength(0);
+    expect(l.missions.filter((m) => /12 Pe/.test(m.section))).toHaveLength(0);
+    expect(cellsOf('4:0')).toHaveLength(0); // "Say the 12 Pessukim" daily-number row
   });
 
   it('aligns daily columns: same dayIndex ⇒ same x on every row', async () => {

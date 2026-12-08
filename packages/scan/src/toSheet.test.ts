@@ -4,13 +4,13 @@ import { toScannedSheet, numberCropsToRead, cellId } from './toSheet.js';
 import { renderReviewHtml } from './report.js';
 import { planSync } from '@th/core/sync';
 import { layoutHash } from '@th/core/parseMissionPage';
-import type { CellReading, GrayImage, ScanPageResult, SheetLayout } from '@th/core/layout';
+import { LAYOUT_VERSION, type CellReading, type GrayImage, type ScanPageResult, type SheetLayout } from '@th/core/layout';
 
 type NoCrop<T> = T extends unknown ? Omit<T, 'crop'> : never;
 import type { MissionWeek } from '@th/core/types';
 
 const crop: GrayImage = { width: 2, height: 2, data: new Uint8Array([0, 255, 255, 0]) };
-const layout = { v: 1, layoutHash: 'h', page: { w: 215.9, h: 279.4 }, pages: 1, qrRect: { x: 0, y: 0, w: 1, h: 1 }, cells: [], missions: [] } as SheetLayout;
+const layout = { v: LAYOUT_VERSION, layoutHash: 'h', page: { w: 215.9, h: 279.4 }, pages: 1, qrRect: { x: 0, y: 0, w: 1, h: 1 }, cells: [], missions: [] } as SheetLayout;
 
 function page(readings: NoCrop<CellReading>[], qr: Partial<ScanPageResult['qr']> = {}): ScanPageResult {
   return {

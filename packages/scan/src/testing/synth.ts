@@ -5,6 +5,7 @@
 import QRCode from 'qrcode';
 import {
   ARUCO_4X4_50,
+  LAYOUT_VERSION,
   PAGE_LETTER,
   encodeQrPayload,
   fiducialRect,
@@ -364,7 +365,7 @@ export function makeTestLayout(layoutHash = 'testhash'): SheetLayout {
     cells.push({ kind: 'number', page: 0, missionKey: `2:${k}`, rect: { x, y, w: 24, h: 10 }, digitRects });
   }
   return {
-    v: 1,
+    v: LAYOUT_VERSION,
     layoutHash,
     page: { w: PAGE_LETTER.w, h: PAGE_LETTER.h },
     pages: 1,

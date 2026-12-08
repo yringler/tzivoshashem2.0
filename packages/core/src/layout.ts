@@ -6,7 +6,7 @@
 import type { ChildId, Jdn } from './types.js';
 
 /** Bump when the renderer's geometry changes; it is folded into layoutHash(). */
-export const LAYOUT_VERSION = 1;
+export const LAYOUT_VERSION = 2;
 
 export const PAGE_LETTER = { w: 215.9, h: 279.4 } as const;
 
