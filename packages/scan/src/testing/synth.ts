@@ -175,7 +175,7 @@ export function drawCellOutlines(c: PageCanvas, layout: SheetLayout, page: numbe
   }
 }
 
-export type MarkKind = 'check' | 'x' | 'scribble' | 'dot' | 'smallCheck' | 'digits' | 'none';
+export type MarkKind = 'check' | 'x' | 'scribble' | 'fill' | 'dot' | 'smallCheck' | 'digits' | 'none';
 
 /** Pencil mark inside (and a bit beyond) a cell's rect. */
 export function drawMark(c: PageCanvas, cell: LayoutCell, kind: MarkKind, rng: Rng): void {
@@ -203,6 +203,13 @@ export function drawMark(c: PageCanvas, cell: LayoutCell, kind: MarkKind, rng: R
       const pts: Point[] = [];
       for (let k = 0; k < 14; k++) pts.push(P(k % 2 ? 0.85 : 0.15, 0.12 + (0.76 * k) / 13));
       c.polyline(pts, w + 0.4, ink, rng);
+      return;
+    }
+    case 'fill': {
+      // Coloured in solid, spilling a little past the box (dense back-and-forth strokes).
+      const pts: Point[] = [];
+      for (let k = 0; k < 30; k++) pts.push(P(k % 2 ? 1.05 : -0.05, -0.05 + (1.1 * k) / 29));
+      c.polyline(pts, w + 0.4, ink, rng, 10);
       return;
     }
     case 'dot':
@@ -269,6 +276,25 @@ export interface PhotoOptions {
   noise?: number;
   /** Fraction of the page height added as margin around it. */
   margin?: number;
+  /**
+   * Cast shadow (a hand or the phone): a half-plane through a random point of the page at a random
+   * angle, multiplied by `1 - depth`, with a soft edge `softness` (fraction of page height) wide.
+   */
+  shadow?: { depth: number; softness: number };
+  /** Radial falloff: corners are multiplied by `1 - vignette`. */
+  vignette?: number;
+  /** Overall exposure multiplier (0.4 = a dim room: paper ends up ~100 instead of ~245). */
+  exposure?: number;
+  /** Shot-like noise: sigma grows with sqrt(brightness), sigma = shotNoise × sqrt(v / 255). */
+  shotNoise?: number;
+  /**
+   * Radial lens distortion k (barrel for k > 0): a photo pixel at normalised radius r (1 = frame
+   * corner) shows the scene point at r × (1 + k r²). Bends straight lines, which the corner-marker
+   * homography cannot model, so boxes mid-page land off their layout position.
+   */
+  lens?: number;
+  /** Phone-style unsharp mask amount (bright/dark halos beside edges), radius 2 px. */
+  sharpen?: number;
 }
 
 export interface Photo {
@@ -317,25 +343,62 @@ export function photograph(pageImg: GrayImage, page: { w: number; h: number }, o
   const gdx = Math.cos(ga);
   const gdy = Math.sin(ga);
   const diag = Math.hypot(W, Hh) / 2;
+  // Shadow edge: through a random point of the page's middle, at a random angle.
+  const sh = opts.shadow;
+  const srng = makeRng(opts.seed ^ 0x5bd1e995); // own stream: existing photos stay bit-identical
+  const sa = srng.range(0, 2 * Math.PI);
+  const snx = Math.cos(sa);
+  const sny = Math.sin(sa);
+  const sp = apply(H, page.w * srng.range(0.3, 0.7), page.h * srng.range(0.3, 0.7));
+  const soft = Math.max(1, (sh?.softness ?? 0) * ph);
+  const vig = opts.vignette ?? 0;
+  const exposure = opts.exposure ?? 1;
+  const lens = opts.lens ?? 0;
   const out = new Uint8Array(W * Hh);
   for (let y = 0; y < Hh; y++) {
     for (let x = 0; x < W; x++) {
-      const p = apply(Hinv, x + 0.5, y + 0.5);
+      let qx = x + 0.5;
+      let qy = y + 0.5;
+      if (lens) {
+        const f = 1 + (lens * ((qx - cx) ** 2 + (qy - cy) ** 2)) / (diag * diag);
+        qx = cx + (qx - cx) * f;
+        qy = cy + (qy - cy) * f;
+      }
+      const p = apply(Hinv, qx, qy);
       let v: number;
       if (p.x >= 0 && p.y >= 0 && p.x < page.w && p.y < page.h) v = sampleBilinear(pageImg, p.x * rs, p.y * rs);
       else v = 95 + 10 * Math.sin(x * 0.05) * Math.cos(y * 0.031);
       // Linear light gradient across the frame, from lightMin to 1.
       const tpos = (((x - cx) * gdx + (y - cy) * gdy) / diag + 1) / 2;
       v *= lightMin + (1 - lightMin) * tpos;
+      if (sh) {
+        const d = ((x - sp.x) * snx + (y - sp.y) * sny) / soft; // <0 inside the shadow
+        const t = d <= -0.5 ? 1 : d >= 0.5 ? 0 : 0.5 - d; // linear ramp across the soft edge
+        v *= 1 - sh.depth * (t * t * (3 - 2 * t));
+      }
+      if (vig) {
+        const r2 = ((x - cx) ** 2 + (y - cy) ** 2) / (diag * diag);
+        v *= 1 - vig * r2;
+      }
+      v *= exposure;
       out[y * W + x] = Math.max(0, Math.min(255, Math.round(v)));
     }
   }
   let g: GrayImage = { width: W, height: Hh, data: out };
   if (opts.blur) g = boxBlur(g, opts.blur);
+  if (opts.sharpen) {
+    const b = boxBlur(g, 2);
+    const a = opts.sharpen;
+    const d = new Uint8Array(g.data.length);
+    for (let i = 0; i < d.length; i++) d[i] = Math.max(0, Math.min(255, Math.round(g.data[i]! + a * (g.data[i]! - b.data[i]!))));
+    g = { width: W, height: Hh, data: d };
+  }
   const sigma = opts.noise ?? 0;
+  const shot = opts.shotNoise ?? 0;
   const rgba = new Uint8ClampedArray(W * Hh * 4);
   for (let i = 0; i < W * Hh; i++) {
-    const v = g.data[i]! + (sigma ? rng.gauss() * sigma : 0);
+    const g0 = g.data[i]!;
+    const v = g0 + (sigma ? rng.gauss() * sigma : 0) + (shot ? rng.gauss() * shot * Math.sqrt(g0 / 255) : 0);
     rgba[i * 4] = v * 1.0 + 3;
     rgba[i * 4 + 1] = v * 0.98;
     rgba[i * 4 + 2] = v * 0.92;

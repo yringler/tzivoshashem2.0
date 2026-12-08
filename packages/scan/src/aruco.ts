@@ -10,6 +10,7 @@ import { ARUCO_4X4_50, type GrayImage } from '@th/core/layout';
 import {
   adaptiveThreshold,
   boxBlur,
+  closing,
   downscale,
   downscaleFactorFor,
   integralImage,
@@ -59,8 +60,18 @@ export function detectMarkers(gray: GrayImage, opts: DetectOptions = {}): Detect
     .map((r) => Math.max(4, r))
     .filter((r, i, a) => a.indexOf(r) === i);
   const seen: Point[] = [];
-  for (const r of radii) {
-    const mask = adaptiveThreshold(small, r, 7, ii);
+  const masks: (() => Uint8Array)[] = radii.map((r) => () => adaptiveThreshold(small, r, 7, ii));
+  // Fallback for uneven light: where a shadow edge runs beside a marker, shaded paper is darker
+  // than the local mean and merges with the marker into a non-square blob. Divide out the lighting
+  // first (image ÷ its closing, see readCells.paperModel), then threshold the flat image globally.
+  masks.push(() => {
+    const flat = flattenLighting(small, Math.max(8, Math.round(minDim / 16)));
+    const m = new Uint8Array(flat.data.length);
+    for (let i = 0; i < m.length; i++) m[i] = flat.data[i]! < 150 ? 1 : 0;
+    return m;
+  });
+  for (const makeMask of masks) {
+    const mask = makeMask();
     for (const quad of findQuads(mask, small.width, small.height)) {
       // Skip quads we have already decoded (same place, different threshold window).
       const c = centroid(quad);
@@ -76,6 +87,14 @@ export function detectMarkers(gray: GrayImage, opts: DetectOptions = {}): Detect
     if (wanted.every((id) => best.has(id))) break;
   }
   return [...best.values()].sort((a, b) => a.id - b.id);
+}
+
+/** `g` divided by its paper level (closing with a (2r+1)² square), scaled so paper ≈ 255. */
+function flattenLighting(g: GrayImage, r: number): GrayImage {
+  const paper = closing(boxBlur(g, 1), r);
+  const out = new Uint8Array(g.data.length);
+  for (let i = 0; i < out.length; i++) out[i] = Math.min(255, Math.round((255 * g.data[i]!) / Math.max(paper.data[i]!, 20)));
+  return { width: g.width, height: g.height, data: out };
 }
 
 type Quad = [Point, Point, Point, Point];
