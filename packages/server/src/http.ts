@@ -1,5 +1,5 @@
 /** HTTP helpers shared by the Worker apps: errors, security headers, JSON bodies, the POST origin check. */
-import { AuthError, redact } from '@th/core/client';
+import { AuthError, RELAY_CONFIG_CODES, RelayError, SiteBlockedError, redact } from '@th/core/client';
 import { ConfigError } from './auth.js';
 import { CredentialKeyError } from './crypto.js';
 import { EmailError } from './email.js';
@@ -61,10 +61,34 @@ export function originGuard(req: Request, url: URL): Response | null {
   return null;
 }
 
-/** Site failures other than a refused login → 502 "could not reach" (HttpErrors pass through). */
+export const CONFIG_MESSAGE = 'The server is not fully configured. Please tell the app owner.';
+
+/**
+ * Site failures other than a refused login → HttpError (HttpErrors pass through):
+ * - SiteBlockedError → 502 `site_unreachable`, "…Cloudflare protection blocked the request (HTTP 403, …)".
+ * - RelayError with a configuration code (unauthorized, stale, replay, bad_response, not_found = client/relay version
+ *   mismatch, too_large, misconfigured) → 503 `server_misconfigured`, the usual "not fully configured" text.
+ * - Other RelayErrors (relay down, timed out, could not reach the site) → 502 `site_unreachable`.
+ * - Any other AuthError / TypeError → 502 `site_unreachable` "Could not reach tzivoshashem.com …".
+ */
 export function siteError(e: unknown): Error {
   if (e instanceof HttpError) return e;
   const msg = e instanceof Error ? e.message : String(e);
+  if (e instanceof SiteBlockedError) {
+    const parts = [`HTTP ${e.status}`];
+    if (e.cfMitigated) parts.push(`cf-mitigated: ${e.cfMitigated}`);
+    if (e.cfRay) parts.push(`ray ${e.cfRay}`);
+    return new HttpError(
+      502,
+      `tzivoshashem.com's Cloudflare protection blocked the request (${parts.join(', ')}). Please try again later; if this keeps happening, tell the app owner.`,
+      { code: 'site_unreachable' },
+    );
+  }
+  if (e instanceof RelayError) {
+    if (RELAY_CONFIG_CODES.has(e.code)) return new HttpError(503, CONFIG_MESSAGE, { code: 'server_misconfigured' });
+    const what = e.code === 'upstream_timeout' || e.code === 'upstream_unreachable' || e.code === 'busy' ? 'tzivoshashem.com through the relay' : 'the connection relay';
+    return new HttpError(502, `Could not reach ${what} (${e.code}). Please try again in a few minutes.`, { code: 'site_unreachable' });
+  }
   if (e instanceof AuthError || e instanceof TypeError) {
     return new HttpError(
       502,
@@ -73,6 +97,15 @@ export function siteError(e: unknown): Error {
     );
   }
   return e instanceof Error ? e : new Error(msg);
+}
+
+/** One redacted log line for a blocked request or relay failure (status, cf-ray, cf-mitigated, relay code); else null. */
+export function accessErrorLog(e: unknown): string | null {
+  if (e instanceof SiteBlockedError) {
+    return `site blocked: HTTP ${e.status} cf-mitigated=${e.cfMitigated ?? '-'} cf-ray=${e.cfRay ?? '-'}`;
+  }
+  if (e instanceof RelayError) return `relay error: ${e.code}${e.status !== null ? ` HTTP ${e.status}` : ''}`;
+  return null;
 }
 
 /**
@@ -87,10 +120,15 @@ export function baseErrorResponse(
   if (e instanceof HttpError) return json({ error: e.message, ...e.extra }, e.status, e.headers);
   if (e instanceof BadRequest) return json({ error: e.message }, 400);
   const msg = redact(e instanceof Error ? e.message : String(e));
-  if (e instanceof AuthError) return json({ error: siteError(e).message, code: 'site_unreachable' }, 502);
+  if (e instanceof AuthError) {
+    const line = accessErrorLog(e);
+    if (line) log(line);
+    const he = siteError(e) as HttpError;
+    return json({ error: he.message, ...he.extra }, he.status);
+  }
   if (e instanceof ConfigError || e instanceof CredentialKeyError) {
     log(`config error: ${msg}`);
-    return json({ error: 'The server is not fully configured. Please tell the app owner.' }, 503);
+    return json({ error: CONFIG_MESSAGE }, 503);
   }
   if (e instanceof EmailError) {
     log(`email error: ${msg}`);

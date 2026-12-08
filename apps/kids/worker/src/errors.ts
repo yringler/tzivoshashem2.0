@@ -7,7 +7,7 @@ import { WeekMismatchError } from '@th/core/sync';
 import { ConfigError } from '@th/server/auth';
 import { CredentialKeyError } from '@th/server/crypto';
 import { EmailError } from '@th/server/email';
-import { HttpError, json, siteError } from '@th/server/http';
+import { accessErrorLog, HttpError, json, siteError } from '@th/server/http';
 import { BadRequest } from '@th/server/validate';
 import type { ApiErrorBody, ErrorCode } from '../../shared/contract.js';
 
@@ -60,7 +60,12 @@ export function kidsErrorResponse(e: unknown, log: (m: string) => void): Respons
   if (e instanceof AuthError || e instanceof TypeError) {
     // TypeError is what fetch throws when the official site cannot be reached.
     if (e instanceof TypeError) log(`site unreachable / type error: ${msg.slice(0, 200)}`);
-    return errorJson(502, { error: siteError(e).message, code: 'site_unreachable' });
+    const line = accessErrorLog(e);
+    if (line) log(line);
+    // siteError maps blocks and relay failures to their own status/code (502 site_unreachable, 503 server_misconfigured).
+    const mapped = siteError(e);
+    if (mapped instanceof HttpError) return kidsErrorResponse(mapped, log);
+    return errorJson(502, { error: mapped.message, code: 'site_unreachable' });
   }
   if (e instanceof WeekMismatchError) {
     log(`site changed: ${msg.slice(0, 200)}`);

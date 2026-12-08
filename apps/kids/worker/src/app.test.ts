@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { SAMPLE_CHILD_ID, SAMPLE_TODAY_JDN, SAMPLE_WEEK_START_JDN } from '@th/testing/samples';
 import type { ApiErrorBody, ChildrenResponse, KidsDailyItem, KidsWeeklyCheckItem, MeResponse, WeekResponse } from '../../shared/contract.js';
-import { createKidsApp } from './app.js';
+import { createFakeRelay, FAKE_RELAY_KEY, FAKE_RELAY_URL } from '@th/testing/fakeRelay';
+import { createKidsApp, defaultDeps } from './app.js';
 import { A, B, get, harness, makeEnv, mergeCookies, NY_HEADERS, ORIGIN, post, signIn, signInFull, signedInConnected } from './testing/harness.js';
 
 const W = SAMPLE_WEEK_START_JDN;
@@ -338,5 +339,70 @@ describe('kids Worker source', () => {
   test('cookie jar helper drops cleared cookies', () => {
     const res = new Response(null, { headers: [['Set-Cookie', 'a=1; Path=/'], ['Set-Cookie', 'b=; Max-Age=0']] });
     expect(mergeCookies('b=2', res)).toBe('a=1');
+  });
+});
+
+describe('tzivoshashem.com blocked / connection relay', () => {
+  const cfBlock = async (): Promise<Response> =>
+    new Response('<!DOCTYPE html><html><head><title>Just a moment...</title></head><body><script src="/cdn-cgi/challenge-platform/x"></script></body></html>', {
+      status: 403,
+      headers: { 'Content-Type': 'text/html; charset=UTF-8', 'cf-ray': '8f1e2d3c4b5a6978-IAD' },
+    });
+
+  test('a Cloudflare challenge page on connect → 502 site_unreachable with the blocked message', async () => {
+    const h = harness();
+    const app = createKidsApp(h.deps());
+    const env = makeEnv();
+    const cookie = await signIn(app, env, h.mail, A);
+    vi.stubGlobal('fetch', cfBlock);
+    const res = await app.fetch(post('/api/th/connect', { password: 'alice-pass' }, cookie), env);
+    expect(res.status).toBe(502);
+    const body = await errorOf(res);
+    expect(body.code).toBe('site_unreachable');
+    expect(body.error).toMatch(/^tzivoshashem\.com's Cloudflare protection blocked the request \(HTTP 403, ray 8f1e2d3c4b5a6978-IAD\)/);
+    expect(h.logs).toContain('site blocked: HTTP 403 cf-mitigated=- cf-ray=8f1e2d3c4b5a6978-IAD');
+  });
+
+  test('a block after connecting: a week read fails once, with no re-login loop', async () => {
+    const h = harness();
+    const app = createKidsApp(h.deps());
+    const env = makeEnv();
+    const cookie = await signedInConnected(app, env, h.mail);
+    let siteCalls = 0;
+    vi.stubGlobal('fetch', async () => {
+      siteCalls++;
+      return cfBlock();
+    });
+    const res = await app.fetch(get(`/api/week/${SAMPLE_CHILD_ID}`, cookie, NY_HEADERS), env);
+    expect(res.status).toBe(502);
+    expect(await errorOf(res)).toMatchObject({ code: 'site_unreachable' });
+    expect(siteCalls).toBe(1);
+  });
+
+  test('with TH_RELAY_URL + TH_RELAY_KEY (production newClient), connect and the week go through the relay', async () => {
+    const h = harness();
+    const relay = createFakeRelay({ site: h.site.fetch });
+    const app = createKidsApp(h.deps({ newClient: defaultDeps.newClient }));
+    const env = makeEnv({ TH_RELAY_URL: FAKE_RELAY_URL, TH_RELAY_KEY: FAKE_RELAY_KEY });
+    const cookie = await signIn(app, env, h.mail, A);
+    vi.stubGlobal('fetch', relay.fetch);
+    expect((await app.fetch(post('/api/th/connect', { password: 'alice-pass' }, cookie), env)).status).toBe(200);
+    const week = await app.fetch(get(`/api/week/${SAMPLE_CHILD_ID}`, cookie, NY_HEADERS), env);
+    expect(week.status).toBe(200);
+    expect(relay.forwarded[0]?.path).toBe('/mobile/reg/ajax/auth.php');
+    expect(relay.forwarded.some((f) => f.path.startsWith('/mobile/getMissionPage.php'))).toBe(true);
+  });
+
+  test('relay unauthorized → 503 server_misconfigured, not th_rejected', async () => {
+    const h = harness();
+    const relay = createFakeRelay({ site: h.site.fetch, key: btoa(String.fromCharCode(...new Uint8Array(32).fill(9))) });
+    const app = createKidsApp(h.deps({ newClient: defaultDeps.newClient }));
+    const env = makeEnv({ TH_RELAY_URL: FAKE_RELAY_URL, TH_RELAY_KEY: FAKE_RELAY_KEY });
+    const cookie = await signIn(app, env, h.mail, A);
+    vi.stubGlobal('fetch', relay.fetch);
+    const res = await app.fetch(post('/api/th/connect', { password: 'alice-pass' }, cookie), env);
+    expect(res.status).toBe(503);
+    expect(await errorOf(res)).toMatchObject({ code: 'server_misconfigured', error: 'The server is not fully configured. Please tell the app owner.' });
+    expect(h.logs).toContain('relay error: unauthorized HTTP 401');
   });
 });
