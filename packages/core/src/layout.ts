@@ -192,7 +192,12 @@ export interface CheckboxThresholds {
   numberBlank: number;
 }
 
-export const DEFAULT_THRESHOLDS: CheckboxThresholds = { empty: 0.06, checked: 0.15, numberBlank: 0.02 };
+/**
+ * Since the scanner estimates paper brightness per pixel and snaps each box to its printed outline,
+ * empty boxes read ~0.000 even in shadow or through a distorting lens, while a thin check drawn
+ * partly outside the box still reads ~0.12. Stray pencil dots stay at or below ~0.03.
+ */
+export const DEFAULT_THRESHOLDS: CheckboxThresholds = { empty: 0.03, checked: 0.08, numberBlank: 0.02 };
 
 /** Resolves a stored layout by hash; null if unknown. */
 export type LayoutResolver = (layoutHash: string) => Promise<SheetLayout | null>;
