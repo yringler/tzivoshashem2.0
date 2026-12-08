@@ -26,9 +26,9 @@ afterEach(() => vi.unstubAllGlobals());
 
 let n = 0;
 const id = (): string => `mark${String(++n).padStart(8, '0')}`;
-const dailyCheck = (taskId: number, dayJdn: number, missionKey = '1:0'): Mark => ({ clientMarkId: id(), missionKey, taskId, kind: 'dailyCheck', dayJdn });
+const dailyCheck = (taskId: number, dayJdn: number, missionKey = '1:0', checked = true): Mark => ({ clientMarkId: id(), missionKey, taskId, kind: 'dailyCheck', dayJdn, checked });
 const dailyNumber = (taskId: number, dayJdn: number, value: number): Mark => ({ clientMarkId: id(), missionKey: '4:0', taskId, kind: 'dailyNumber', dayJdn, value });
-const weeklyCheck = (taskId: number, missionKey = '8:0'): Mark => ({ clientMarkId: id(), missionKey, taskId, kind: 'weeklyCheck' });
+const weeklyCheck = (taskId: number, missionKey = '8:0', checked = true): Mark => ({ clientMarkId: id(), missionKey, taskId, kind: 'weeklyCheck', checked });
 const weeklyNumber = (taskId: number, value: number): Mark => ({ clientMarkId: id(), missionKey: '5:0', taskId, kind: 'weeklyNumber', value });
 
 interface Ctx {
@@ -64,7 +64,7 @@ function cellOf(r: { week: MarksResponse['week'] }, key: string, dayIndex: numbe
   return item.cells[dayIndex];
 }
 
-/** Nothing the kids site sends may remove a mark or clear a number. */
+/** No untick was asked for in these flows, so nothing may be deleted, and no number is ever cleared. */
 function expectNoRemovals(c: Ctx): void {
   expect(c.h.site.deletes).toEqual([]);
   expect(sitePaths(c).some((p) => p.includes('delete_'))).toBe(false);
@@ -186,7 +186,7 @@ describe('window enforcement', () => {
   });
 });
 
-describe('additive only', () => {
+describe('numbers only go up; boxes tick and untick', () => {
   test('numbers: lower → not_higher, equal → already, higher → saved; never a delete, never 0', async () => {
     const c = await setup();
     await flushOk(c, [dailyNumber(PESUKIM_NUM, W, 5), weeklyNumber(LEARNING_WITH_PARENTS, 9)]);
@@ -211,23 +211,39 @@ describe('additive only', () => {
     expectNoRemovals(c);
   });
 
-  test('the request cannot express a removal: unknown kinds and extra fields are refused or ignored', async () => {
+  test('checked:false unticks a ticked box (daily and weekly) and is "already" on an empty one', async () => {
     const c = await setup();
-    await flushOk(c, [dailyCheck(MODEH_ANI, W)]);
+    await flushOk(c, [dailyCheck(MODEH_ANI, W), weeklyCheck(REBBE_VIDEO, '5:2')]);
+    const r = await flushOk(c, [dailyCheck(MODEH_ANI, W, '1:0', false), weeklyCheck(REBBE_VIDEO, '5:2', false), dailyCheck(NEGEL_VASSER, W, '1:1', false)]);
+    expect(statuses(r)).toEqual(['saved', 'saved', 'already']);
+    expect(cellOf(r, '1:0', 0)).toMatchObject({ state: 'box', checked: false });
+    expect((r.week.items.find((i) => i.key === '5:2') as KidsWeeklyCheckItem).checked).toBe(false);
+    expect(c.h.site.state.get(CHILD)?.has(`${MODEH_ANI}:${W}`)).toBe(false);
+    expect(c.h.site.writes.filter((w) => w.fn.startsWith('delete_')).map((w) => w.fn)).toEqual(['delete_daily_task_mark2', 'delete_task_mark']);
+    // Tick again after an untick.
+    expect(statuses(await flushOk(c, [dailyCheck(MODEH_ANI, W)]))).toEqual(['saved']);
+    expect(c.h.site.writes.filter((w) => w.fn === 'add_mark' && w.value === 0)).toEqual([]);
+  });
+
+  test('unticking follows the same rules as ticking: read-only, future and closed weeks are refused', async () => {
+    const c = await setup();
+    const r = await flushOk(c, [weeklyCheck(PASUK_LEARNED, '12:0', false), dailyCheck(MODEH_ANI, W + 3, '1:0', false)]);
+    expect(statuses(r)).toEqual(['rejected:read_only', 'rejected:future']);
+    expect(c.h.site.deletes).toEqual([]);
+  });
+
+  test('a request without checked means tick (older clients); checked must be a boolean', async () => {
+    const c = await setup();
+    const { checked: _drop, ...legacy } = dailyCheck(MODEH_ANI, W) as Extract<Mark, { kind: 'dailyCheck' }>;
+    const res = await c.app.fetch(post('/api/marks', { childId: CHILD, weekStartJdn: W, marks: [legacy] }, c.cookie, { headers: NY_HEADERS }), c.env);
+    expect(statuses((await res.json()) as MarksResponse)).toEqual(['saved']);
     for (const bad of [
+      { ...legacy, clientMarkId: id(), checked: 'no' },
       { clientMarkId: id(), missionKey: '1:0', taskId: MODEH_ANI, kind: 'dailyUncheck', dayJdn: W },
-      { clientMarkId: id(), missionKey: '1:0', taskId: MODEH_ANI, kind: 'remove', dayJdn: W },
     ]) {
-      const res = await c.app.fetch(post('/api/marks', { childId: CHILD, weekStartJdn: W, marks: [bad] }, c.cookie, { headers: NY_HEADERS }), c.env);
-      expect(res.status).toBe(400);
+      const r = await c.app.fetch(post('/api/marks', { childId: CHILD, weekStartJdn: W, marks: [bad] }, c.cookie, { headers: NY_HEADERS }), c.env);
+      expect(r.status).toBe(400);
     }
-    // checked:false / allowRemovals are not part of the contract and change nothing.
-    const res = await c.app.fetch(
-      post('/api/marks', { childId: CHILD, weekStartJdn: W, allowRemovals: true, marks: [{ ...dailyCheck(MODEH_ANI, W), checked: false }] }, c.cookie, { headers: NY_HEADERS }),
-      c.env,
-    );
-    expect(statuses((await res.json()) as MarksResponse)).toEqual(['already']);
-    expect(c.h.site.state.get(CHILD)?.get(`${MODEH_ANI}:${W}`)).toBe(true);
     expectNoRemovals(c);
   });
 

@@ -34,7 +34,7 @@ function setup(post: (req: MarksRequest) => Promise<MarksResponse>) {
     onActivity: () => undefined,
   });
   const tap = (taskId: number, childId = 1) => {
-    queue = tapCheck(queue, { userId: 'u1', childId, weekStartJdn: WEEK, missionKey: `k${taskId}`, taskId, dayJdn: TODAY }, Date.now(), id).queue;
+    queue = tapCheck(queue, { userId: 'u1', childId, weekStartJdn: WEEK, missionKey: `k${taskId}`, taskId, dayJdn: TODAY }, false, Date.now(), id).queue;
     f.schedule(childId);
   };
   return {

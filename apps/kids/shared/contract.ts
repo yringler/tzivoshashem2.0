@@ -278,8 +278,9 @@ export interface WeekResponse {
 }
 
 // ───────────────────────── POST /api/marks ─────────────────────────
-// One flush: validate against the live page → throttled additive writes → one updateMedalsRanks → re-fetch → verify.
-// Only additive: there is no way to express a removal, and numbers must be higher than the live value.
+// One flush: validate against the live page → throttled writes → one updateMedalsRanks → re-fetch → verify.
+// Checkboxes can be checked or unchecked (checked: false), like on the official site. Numbers only go up: they must be
+// higher than the live value and are never cleared.
 
 interface MarkBase {
   clientMarkId: ClientMarkId;
@@ -288,10 +289,14 @@ interface MarkBase {
   taskId: TaskId;
 }
 
+/**
+ * `checked` on the two check kinds is the wanted state of the box: true = tick it, false = untick it.
+ * A request without it means true (older clients only ever ticked).
+ */
 export type Mark =
-  | (MarkBase & { kind: 'dailyCheck'; dayJdn: Jdn })
+  | (MarkBase & { kind: 'dailyCheck'; dayJdn: Jdn; checked: boolean })
   | (MarkBase & { kind: 'dailyNumber'; dayJdn: Jdn; value: number })
-  | (MarkBase & { kind: 'weeklyCheck' })
+  | (MarkBase & { kind: 'weeklyCheck'; checked: boolean })
   | (MarkBase & { kind: 'weeklyNumber'; value: number });
 
 export type MarkKind = Mark['kind'];
@@ -335,7 +340,7 @@ export type RejectReason =
 
 /**
  * saved       written now and confirmed by the re-fetch
- * already     the live page already had it (checked, or value >= requested); nothing written
+ * already     the live page already had it (box already in the wanted state, or value >= requested); nothing written
  * failed      the official site returned an error for the write
  * unverified  the write returned OK but the re-fetch does not show it
  * rejected    not attempted (see reason)

@@ -8,7 +8,7 @@ API contract: `apps/kids/shared/contract.ts` (was `docs/kids-api-contract.ts` be
 | Question (design §12) | Decision | Consequence in this plan |
 |---|---|---|
 | 11 Window | Current site week + the 2 before it. Writes allowed in the whole window. If the official site refuses a past-week write, show that week read-only. | `KIDS_LIMITS.weeksBack = 2`; `WeekStatus 'closed'` (§2.6) |
-| 12 Un-check | None from the kids site. Additive only. Mistakes are cancelled during the take-back window; after that the parent fixes them on tzivoshashem.com. | No delete op is reachable from the kids Worker (§2.5) |
+| 12 Un-check | **Revised 2026-12-08:** a child can untick a box by tapping it again, like on the official site. Before it is sent, a second tap just takes the tap back; after it is saved, a tap queues an untick (`checked: false`). Numbers still only go up. | Check marks carry `checked`; the planner emits `deleteDaily` / `deleteWeekly` only for a ticked box the request asks to untick (§2.5) |
 | 13 Lowering a saved number | Not allowed at all (follows from 12). No parent-gated correction. | Server rejects `not_higher`; parent area links to the official site |
 | 18 Shabbos screen | In the MVP, time-zone default city. | `calendar/shabbos.ts` (§3.6) |
 | 20 Deployment | Separate Worker on a sibling subdomain. Same D1 and secrets as the existing app. | `apps/kids` with its own `wrangler.toml` (§1.4) |
@@ -307,11 +307,11 @@ export interface KidsWindow { startJdn: Jdn; endJdn: Jdn; currentWeekStartJdn: J
 export function kidsWindow(todayJdn: Jdn): KidsWindow;
 export function isWeekInWindow(weekStartJdn: Jdn, w: KidsWindow): boolean;
 /** The only ops the kids planner can produce. A type-level guarantee that no delete exists. */
-export type AdditiveOp = Extract<WriteOp, { op: 'addDaily' | 'addWeekly' | 'setNumber' }>;
+export type KidsOp = WriteOp; // deletes only for unticked boxes; setNumber only raises
 export type KidsMarkInput = /* structurally the contract's Mark, minus clientMarkId; index used to correlate */;
-export type KidsVerdict = { i: number; status: 'write'; op: AdditiveOp } | { i: number; status: 'already' } | { i: number; status: 'rejected'; reason: KidsRejectReason };
+export type KidsVerdict = { i: number; status: 'write'; op: KidsOp } | { i: number; status: 'already' } | { i: number; status: 'rejected'; reason: KidsRejectReason };
 export function planKidsMarks(live: MissionWeek, marks: KidsMarkInput[], opts: { todayJdn: Jdn; window: KidsWindow }): KidsVerdict[];
-export function verifyKidsMarks(after: MissionWeek, written: { i: number; op: AdditiveOp }[]): Set<number /* verified i */>;
+export function verifyKidsMarks(after: MissionWeek, written: { i: number; op: KidsOp }[]): Set<number /* verified i */>;
 export function cellWritable(...)/itemWritable(...): boolean;  // shared with toKidsWeek, so flags and enforcement never drift
 export function isReportMission(m: Mission): boolean;          // section "Report Your Missions Daily" or name "Report Missions" (normalised)
 ```
@@ -338,16 +338,16 @@ Worker pipeline (`marks.ts`):
    regex, known `kind`. Any violation → 400 `bad_request` (whole request).
 3. Rate limits: `kidsFlush` (1 unit) and `kidsMarks` (`cost = marks.length`). 429 `rate_limited` + `Retry-After`.
 4. Per-isolate lock `userId:childId`; busy → 409 `busy`, `retryAfter: 2`. Released in `finally`. This is not
-   cross-isolate; that is acceptable because writes are additive and idempotent.
+   cross-isolate; that is acceptable because writes are idempotent (a tick or untick sets a state; numbers only rise).
 5. `ownChild` (404 `not_your_child`). `resolveToday` → `kidsWindow`. Week not in window → 403
    `outside_window`.
 6. Closed-week memory hit (`userId:childId:weekStart`) → every mark `rejected week_closed`, and the response
    carries the freshly fetched week.
 7. `fetchWeek(childId, weekStartJdn)` (the core helper, which throws `WeekMismatchError` → 502
    `site_changed`; a parse error → 502 `site_changed`).
-8. `planKidsMarks`. Writes: `applyPlan`-style loop over the `AdditiveOp`s only (a local `applyAdditive(client,
-   ops)` whose `switch` has no delete case; the type makes one unwritable). The client is constructed with
-   `writeDelayMs: 250`, as in the sheets app.
+8. `planKidsMarks`. Writes: `applyPlan`-style loop over the planned `KidsOp`s (a local `applyOps(client, ops)`).
+   A delete is only ever planned for a box the request unticks (`checked: false`) and the live page shows ticked.
+   The client is constructed with `writeDelayMs: 250`, as in the sheets app.
 9. If at least one write succeeded: `updateMedalsRanks(childId)` once (errors are swallowed → no award).
 10. If anything was written: re-fetch the week and `verifyKidsMarks` → `saved` / `unverified`. Write errors →
     `failed`. If nothing was written, the validation fetch is the returned week.
@@ -361,15 +361,15 @@ Worker pipeline (`marks.ts`):
 Subrequest budget per flush: ≤ 1 login + 2 page fetches + 30 writes + 1 medals + 1 children ≈ 35, inside the
 free plan's 50. Wall time ≤ about 9 s for 30 marks.
 
-**Additive-only enforcement, in layers:**
+**What can be removed, in layers** (revised 2026-12-08: boxes can be unticked; numbers are still additive):
 
-1. The contract cannot express a removal.
-2. The `AdditiveOp` type, and an `applyAdditive` without delete cases.
+1. The contract expresses a removal only as `checked: false` on a check mark; a missing `checked` means tick.
+2. The planner rebuilds every delete from the live page, and only for a ticked, writable box (same window, future,
+   read-only, inactive and closed-week rules as a tick).
 3. Numbers must be strictly higher than the live value, and never 0.
-4. A test asserts the kids Worker sources contain no `deleteDailyMark`, `deleteWeeklyMark`,
-   `delete_functions` or `allowRemovals`.
-5. HTTP tests assert the fake site's `calls` never include `/delete_functions.php` and never `add_mark` with
-   value 0, for any request.
+4. A test asserts the kids Worker sources contain no raw `delete_functions` call and no `allowRemovals`.
+5. HTTP tests assert tick-only flows never reach `/delete_functions.php`, and no request ever sends `add_mark`
+   with value 0.
 
 ### 2.6 `GET /api/week/:childId` and `GET /api/children`
 

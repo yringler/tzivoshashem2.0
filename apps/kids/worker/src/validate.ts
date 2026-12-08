@@ -19,6 +19,13 @@ function valueOf(v: unknown): number {
   return v;
 }
 
+/** Wanted state of a box: absent means true (clients before unticking existed only ever ticked). */
+function checkedOf(v: unknown): boolean {
+  if (v === undefined) return true;
+  if (typeof v !== 'boolean') throw new BadRequest('checked must be a boolean');
+  return v;
+}
+
 function markOf(v: unknown): Mark {
   if (!isObj(v)) throw new BadRequest('mark must be an object');
   const clientMarkId = v['clientMarkId'];
@@ -28,11 +35,11 @@ function markOf(v: unknown): Mark {
   const base = { clientMarkId, missionKey: missionKey(v['missionKey']), taskId: taskIdOf(v['taskId']) };
   switch (kind) {
     case 'dailyCheck':
-      return { ...base, kind, dayJdn: jdnOf(v['dayJdn'], 'dayJdn') };
+      return { ...base, kind, dayJdn: jdnOf(v['dayJdn'], 'dayJdn'), checked: checkedOf(v['checked']) };
     case 'dailyNumber':
       return { ...base, kind, dayJdn: jdnOf(v['dayJdn'], 'dayJdn'), value: valueOf(v['value']) };
     case 'weeklyCheck':
-      return { ...base, kind };
+      return { ...base, kind, checked: checkedOf(v['checked']) };
     case 'weeklyNumber':
       return { ...base, kind, value: valueOf(v['value']) };
     default:
@@ -57,11 +64,11 @@ export function parseMarksRequest(body: Record<string, unknown>): MarksRequest {
 export function toPlannerInput(m: Mark): KidsMarkInput {
   switch (m.kind) {
     case 'dailyCheck':
-      return { kind: m.kind, taskId: m.taskId, dayJdn: m.dayJdn, missionKey: m.missionKey };
+      return { kind: m.kind, taskId: m.taskId, dayJdn: m.dayJdn, checked: m.checked, missionKey: m.missionKey };
     case 'dailyNumber':
       return { kind: m.kind, taskId: m.taskId, dayJdn: m.dayJdn, value: m.value, missionKey: m.missionKey };
     case 'weeklyCheck':
-      return { kind: m.kind, taskId: m.taskId, missionKey: m.missionKey };
+      return { kind: m.kind, taskId: m.taskId, checked: m.checked, missionKey: m.missionKey };
     case 'weeklyNumber':
       return { kind: m.kind, taskId: m.taskId, value: m.value, missionKey: m.missionKey };
   }

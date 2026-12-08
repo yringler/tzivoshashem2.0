@@ -3,6 +3,7 @@ import { TODAY, WEEK, sampleWeek } from '../testing/fixtures.js';
 import { allTiles, buildDay, tileServerDone } from './dayItems.js';
 import { parsePesukim, pesukimDone } from './pesukim.js';
 import { buildRibbon, offerYesterday, progressFraction } from './ribbon.js';
+import type { QueueEntryState } from '../store/queue.js';
 import { countsAsDone, tileState } from './tileState.js';
 import { buildStarStrip, buildWeekSections, pesukimItems } from './weekItems.js';
 import { clampDay, computeWindow, isSelectableDay, stepDay, weekPosition } from './window.js';
@@ -101,7 +102,7 @@ describe('week items', () => {
     expect(rows[0]?.dots).toEqual(['done', 'done', 'open', 'future', 'future', 'future', 'future']);
     expect(rows[0]?.count).toBe(2);
     expect(rows[0]?.reached).toBe(false);
-    const pending = buildStarStrip(week, TODAY, (_i, jdn) => jdn === TODAY);
+    const pending = buildStarStrip(week, TODAY, (_i, jdn) => (jdn === TODAY ? true : null));
     expect(pending[0]?.count).toBe(3);
   });
   it('weekly items: placement week and active only', () => {
@@ -119,20 +120,31 @@ describe('week items', () => {
 
 describe('tile state', () => {
   const base = { serverDone: false, writable: true, closed: false, control: 'check' as const };
+  const tick = (state: QueueEntryState) => ({ state, checked: true });
+  const untick = (state: QueueEntryState) => ({ state, checked: false });
   it('check tiles', () => {
     expect(tileState(base, null)).toBe('empty');
-    expect(tileState(base, 'held')).toBe('held');
-    expect(tileState(base, 'queued')).toBe('saving');
-    expect(tileState(base, 'sending')).toBe('saving');
-    expect(tileState(base, 'failed')).toBe('failed');
-    expect(tileState({ ...base, serverDone: true }, 'held')).toBe('saved');
+    expect(tileState(base, tick('held'))).toBe('held');
+    expect(tileState(base, tick('queued'))).toBe('saving');
+    expect(tileState(base, tick('sending'))).toBe('saving');
+    expect(tileState(base, tick('failed'))).toBe('failed');
+    expect(tileState({ ...base, serverDone: true }, tick('held'))).toBe('saved');
     expect(tileState({ ...base, writable: false }, null)).toBe('locked');
-    expect(tileState({ ...base, closed: true }, 'queued')).toBe('locked');
+    expect(tileState({ ...base, closed: true }, tick('queued'))).toBe('locked');
+  });
+  it('check tiles: a pending untick shows empty at once; a failed one shows try again', () => {
+    const done = { ...base, serverDone: true };
+    expect(tileState(done, null)).toBe('saved');
+    expect(tileState(done, untick('held'))).toBe('empty');
+    expect(tileState(done, untick('sending'))).toBe('empty');
+    expect(tileState(done, untick('failed'))).toBe('failed');
+    expect(tileState(base, untick('queued'))).toBe('empty');
+    expect(tileState({ ...done, closed: true }, untick('queued'))).toBe('saved');
   });
   it('number tiles: a pending raise wins over the saved value', () => {
     const n = { ...base, control: 'number' as const, serverDone: true };
     expect(tileState(n, null)).toBe('saved');
-    expect(tileState(n, 'held')).toBe('held');
+    expect(tileState(n, { state: 'held', checked: null })).toBe('held');
     expect(countsAsDone('saving')).toBe(true);
     expect(countsAsDone('failed')).toBe(false);
   });

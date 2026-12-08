@@ -1,9 +1,9 @@
 /**
- * POST /api/marks: validate → rate limits → per-child lock → ownership + window → live page → additive plan →
+ * POST /api/marks: validate → rate limits → per-child lock → ownership + window → live page → plan →
  * throttled writes → one updateMedalsRanks → re-fetch → verify (docs/KIDS_APP_PLAN.md §2.5).
  */
 import { WriteRefusedError, type TzivosHashemClient } from '@th/core/client';
-import { kidsWindow, planKidsMarks, verifyKidsMarks, isWeekInWindow, type AdditiveOp } from '@th/core/kids';
+import { kidsWindow, planKidsMarks, verifyKidsMarks, isWeekInWindow, type KidsOp } from '@th/core/kids';
 import type { MissionWeek, UpdateMedalsRanksResponse } from '@th/core/types';
 import type { SessionUser } from '@th/server/auth';
 import { enforceRate } from '@th/server/handlers';
@@ -20,17 +20,17 @@ import { parseMarksRequest, toPlannerInput } from './validate.js';
 
 export interface AppliedOp {
   i: number;
-  op: AdditiveOp;
+  op: KidsOp;
   ok: boolean;
   /** Not ok because the site explicitly answered `false` (a refusal), not because of an error page or the network. */
   refused: boolean;
 }
 
 /**
- * Writes additive ops one by one, in order. The switch has no delete case and the op type cannot express one.
+ * Writes planned ops one by one, in order. Deletes only ever come from a box the child unticked (planKidsMarks).
  * A failed write does not stop the batch (each mark gets its own result).
  */
-export async function applyAdditive(client: TzivosHashemClient, ops: readonly { i: number; op: AdditiveOp }[], log: (m: string) => void): Promise<AppliedOp[]> {
+export async function applyOps(client: TzivosHashemClient, ops: readonly { i: number; op: KidsOp }[], log: (m: string) => void): Promise<AppliedOp[]> {
   const out: AppliedOp[] = [];
   for (const { i, op } of ops) {
     try {
@@ -38,8 +38,14 @@ export async function applyAdditive(client: TzivosHashemClient, ops: readonly { 
         case 'addDaily':
           await client.addDailyMark(op.childId, op.taskId, op.jdn);
           break;
+        case 'deleteDaily':
+          await client.deleteDailyMark(op.childId, op.taskId, op.jdn);
+          break;
         case 'addWeekly':
           await client.addWeeklyMark(op.childId, op.taskId, op.jdn, op.mechunachId);
+          break;
+        case 'deleteWeekly':
+          await client.deleteWeeklyMark(op.childId, op.taskId, op.jdn, op.mechunachId);
           break;
         case 'setNumber':
           await client.setNumber(op.childId, op.taskId, op.jdn, op.value);
@@ -102,7 +108,7 @@ export async function handleMarks(rt: KidsRuntime, req: Request, env: Env, user:
     let medals: UpdateMedalsRanksResponse | null = null;
     if (toWrite.length > 0) {
       const client = (await sessions.siteFor(env, user)).client;
-      applied = await applyAdditive(client, toWrite, deps.log);
+      applied = await applyOps(client, toWrite, deps.log);
       if (applied.some((a) => a.ok)) {
         try {
           medals = await client.updateMedalsRanks(body.childId);
@@ -114,11 +120,11 @@ export async function handleMarks(rt: KidsRuntime, req: Request, env: Env, user:
       verified = verifyKidsMarks(after, applied.filter((a) => a.ok));
       // add_mark overwrites, so two isolates racing on one number could lower it (FlushLocks is per isolate). If the
       // page shows a number that another write changed to below ours (above what we read, below what we wrote), raise
-      // it back once (still additive: never below what we sent). A write the site simply did not keep is left alone.
+      // it back once (still only raising: never below what we sent). A write the site simply did not keep is left alone.
       const lowered = applied.filter((a) => a.ok && !verified.has(a.i) && overwrittenLower(live, after, a.op));
       if (lowered.length > 0) {
         deps.log(`kids marks: ${lowered.length} number(s) lower than written after the batch; rewriting once`);
-        await applyAdditive(client, lowered, deps.log);
+        await applyOps(client, lowered, deps.log);
         after = await fetchLiveWeek(sessions, env, user, body.childId, body.weekStartJdn, deps.log);
         verified = verifyKidsMarks(after, applied.filter((a) => a.ok));
       }
@@ -185,7 +191,7 @@ function numberOn(week: MissionWeek, taskId: number, jdn: number): number | null
 }
 
 /** A number another write changed after we read it, to something below the value we wrote (a concurrent lower write won). */
-function overwrittenLower(live: MissionWeek, after: MissionWeek, op: AdditiveOp): boolean {
+function overwrittenLower(live: MissionWeek, after: MissionWeek, op: KidsOp): boolean {
   if (op.op !== 'setNumber') return false;
   const before = numberOn(live, op.taskId, op.jdn);
   const now = numberOn(after, op.taskId, op.jdn);

@@ -5,7 +5,7 @@ import { Icon } from '../../icons/Icon.js';
 import { buildStarStrip, buildWeekSections, pesukimItems } from '../../model/weekItems.js';
 import { pesukimDone } from '../../model/pesukim.js';
 import { weekPosition } from '../../model/window.js';
-import { entryFor } from '../../store/queue.js';
+import { entryFor, markChecked } from '../../store/queue.js';
 import { type AppState, isWeekClosed, retryWeek, setWeekTab, store, useApp, weekKey } from '../../store/app.js';
 import { ItemName, Label, SectionHeader, ariaText, itemLabel, plainName } from '../bits.js';
 import { AnyTile } from '../Tile.js';
@@ -35,9 +35,10 @@ function StarStrip(props: { childId: number; ws: number }) {
     if (!week) return null;
     return buildStarStrip(week, s.window.endJdn, (item, jdn) => {
       const cell = item.cells.find((c) => c.jdn === jdn);
-      if (!cell || (cell.state !== 'box' && cell.state !== 'number')) return false;
+      if (!cell || (cell.state !== 'box' && cell.state !== 'number')) return null;
       const e = entryFor(s.queue, props.childId, cell.taskId, jdn);
-      return !!e && e.state !== 'failed';
+      if (!e || e.state === 'failed') return null;
+      return markChecked(e.mark) ?? true;
     });
   });
   if (!rows || rows.length === 0) return null;

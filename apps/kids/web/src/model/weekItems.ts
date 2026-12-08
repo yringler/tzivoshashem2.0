@@ -17,18 +17,21 @@ export interface StarRow {
   reached: boolean;
 }
 
-export function starDot(cell: KidsDailyItem['cells'][number], todayJdn: Jdn, isDone: (jdn: Jdn) => boolean): StarDot {
+/** `pending`: the device's pending mark for that day (true = done, false = being unticked), or null for none. */
+export function starDot(cell: KidsDailyItem['cells'][number], todayJdn: Jdn, pending: (jdn: Jdn) => boolean | null): StarDot {
   if (cell.jdn > todayJdn || cell.state === 'future') return 'future';
   if (cell.state === 'unavailable') return 'off';
-  if (isDone(cell.jdn)) return 'done';
+  const p = pending(cell.jdn);
+  if (p !== null) return p ? 'done' : 'open';
   if (cell.state === 'box') return cell.checked ? 'done' : 'open';
   return (cell.value ?? 0) > 0 ? 'done' : 'open';
 }
 
 /**
- * @param pendingDone optional: a mission+day the device has a pending mark for (counts as done, optimistic)
+ * @param pendingDone optional: the device's pending mark for a mission+day (true counts as done and false as open,
+ *   optimistic); null = nothing pending, the server's state stands
  */
-export function buildStarStrip(week: KidsWeek, todayJdn: Jdn, pendingDone: (item: KidsDailyItem, jdn: Jdn) => boolean = () => false): StarRow[] {
+export function buildStarStrip(week: KidsWeek, todayJdn: Jdn, pendingDone: (item: KidsDailyItem, jdn: Jdn) => boolean | null = () => null): StarRow[] {
   const rows: StarRow[] = [];
   for (const item of week.items) {
     if (item.kind !== 'daily' || item.role !== 'mission' || !item.mandatory) continue;

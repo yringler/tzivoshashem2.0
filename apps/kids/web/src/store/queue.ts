@@ -7,8 +7,8 @@
  *
  * Life of an entry:  held (take-back window) → queued → sending → removed (saved / already / rejected)
  *                                                          ↘ queued again once (failed / unverified) → failed
- * Nothing here can express a removal on the official site: an entry is a mark to add, and taking a tap back
- * just deletes the entry before it is ever sent.
+ * A check entry carries the wanted state of the box (tick or untick). Tapping a tile whose entry has not been sent yet
+ * just deletes the entry; tapping it once more after that queues the opposite of what the tile shows. Numbers only go up.
  */
 import { KIDS_LIMITS, type ChildId, type ClientMarkId, type Jdn, type KidsWeek, type KidsWindow, type Mark, type MarkResult, type MissionKey, type RejectReason, type TaskId } from '../contract.js';
 
@@ -50,6 +50,8 @@ export const emptyQueue = (userId: string | null = null): QueueData => ({ userId
 
 export const markDay = (m: Mark): Jdn | null => (m.kind === 'dailyCheck' || m.kind === 'dailyNumber' ? m.dayJdn : null);
 export const markValue = (m: Mark): number | null => (m.kind === 'dailyNumber' || m.kind === 'weeklyNumber' ? m.value : null);
+/** Wanted box state of a check mark (null for numbers). */
+export const markChecked = (m: Mark): boolean | null => (m.kind === 'dailyCheck' || m.kind === 'weeklyCheck' ? m.checked : null);
 
 const sameTarget = (e: QueueEntry, childId: ChildId, taskId: TaskId, dayJdn: Jdn | null): boolean =>
   e.childId === childId && e.mark.taskId === taskId && markDay(e.mark) === dayJdn;
@@ -83,27 +85,36 @@ function newEntry(t: MarkTarget, mark: Mark, now: number, hold: boolean): QueueE
   };
 }
 
-export type TapOutcome = 'held' | 'cancelled' | 'retried' | 'ignored';
+/** `tick` / `untick`: a new held entry with that wanted state. */
+export type TapOutcome = 'tick' | 'untick' | 'cancelled' | 'retried';
 
 /**
- * Tap on a check tile (daily box or weekly checkbox).
- *  - nothing pending → a new `held` entry (take-back window starts)
- *  - `held` → the entry is deleted (take-back: nothing is ever sent)
+ * Tap on a check tile (daily box or weekly checkbox). `serverChecked` is the box as the server last showed it.
+ *  - `held` / `queued` (not sent yet) → the entry is deleted (take-back: nothing is sent, the tile shows the server state)
  *  - `failed` → re-queued ("try again")
- *  - `queued` / `sending` → ignored (already on its way)
+ *  - otherwise → a new `held` entry for the opposite of what the tile shows now (the in-flight entry's wanted state
+ *    while one is `sending`, else the server's)
  */
-export function tapCheck(q: QueueData, t: MarkTarget, now: number, newId: () => ClientMarkId): { queue: QueueData; outcome: TapOutcome } {
+export function tapCheck(
+  q: QueueData,
+  t: MarkTarget,
+  serverChecked: boolean,
+  now: number,
+  newId: () => ClientMarkId,
+): { queue: QueueData; outcome: TapOutcome } {
   const existing = q.entries.filter((e) => sameTarget(e, t.childId, t.taskId, t.dayJdn));
-  const held = existing.find((e) => e.state === 'held');
-  if (held) return { queue: replace(q, q.entries.filter((e) => e !== held)), outcome: 'cancelled' };
+  const pending = existing.find((e) => e.state === 'held' || e.state === 'queued');
+  if (pending) return { queue: replace(q, q.entries.filter((e) => e !== pending)), outcome: 'cancelled' };
   const failed = existing.find((e) => e.state === 'failed');
   if (failed) {
     return { queue: replace(q, q.entries.map((e) => (e === failed ? { ...e, state: 'queued' as const, queuedAt: now } : e))), outcome: 'retried' };
   }
-  if (existing.length > 0) return { queue: q, outcome: 'ignored' };
-  const base = { clientMarkId: newId(), missionKey: t.missionKey, taskId: t.taskId };
+  const sending = existing.find((e) => e.state === 'sending');
+  const shown = sending ? (markChecked(sending.mark) ?? serverChecked) : serverChecked;
+  const checked = !shown;
+  const base = { clientMarkId: newId(), missionKey: t.missionKey, taskId: t.taskId, checked };
   const mark: Mark = t.dayJdn === null ? { ...base, kind: 'weeklyCheck' } : { ...base, kind: 'dailyCheck', dayJdn: t.dayJdn };
-  return { queue: replace(q, [...q.entries, newEntry(t, mark, now, true)]), outcome: 'held' };
+  return { queue: replace(q, [...q.entries, newEntry(t, mark, now, true)]), outcome: checked ? 'tick' : 'untick' };
 }
 
 export type NumberOutcome = 'set' | 'cleared' | 'unchanged';
@@ -304,17 +315,17 @@ export function onStart(q: QueueData, now: number): QueueData {
   return promoteHeld(replace(q, q.entries.map((e) => (e.state === 'sending' ? { ...e, state: 'queued' as const } : e))), now);
 }
 
-/** Whether a week (as the server last sent it) already shows a mark as done. */
+/** Whether a week (as the server last sent it) already shows a mark as done (a box in the wanted state, a number reached). */
 export function weekShowsMark(week: KidsWeek, m: Mark): boolean {
   for (const item of week.items) {
     if (item.kind === 'daily') {
       if (m.kind !== 'dailyCheck' && m.kind !== 'dailyNumber') continue;
       const cell = item.cells.find((c) => c.jdn === m.dayJdn && (c.state === 'box' || c.state === 'number') && c.taskId === m.taskId);
       if (!cell) continue;
-      if (cell.state === 'box') return m.kind === 'dailyCheck' && cell.checked;
+      if (cell.state === 'box') return m.kind === 'dailyCheck' && cell.checked === m.checked;
       if (cell.state === 'number') return m.kind === 'dailyNumber' && (cell.value ?? 0) >= m.value;
     } else if (item.taskId === m.taskId) {
-      if (item.kind === 'weeklyCheckbox') return m.kind === 'weeklyCheck' && item.checked;
+      if (item.kind === 'weeklyCheckbox') return m.kind === 'weeklyCheck' && item.checked === m.checked;
       return m.kind === 'weeklyNumber' && (item.value ?? 0) >= m.value;
     }
   }
@@ -344,7 +355,7 @@ export function reconcile(q: QueueData, ids: Iterable<ClientMarkId>, week: KidsW
 }
 
 /**
- * Drop pending checks the server already shows as done (marks made elsewhere) and numbers already reached.
+ * Drop pending checks the server already shows in the wanted state (changed elsewhere) and numbers already reached.
  * Run after every fresh week.
  */
 export function dropSatisfied(q: QueueData, week: KidsWeek): QueueData {
@@ -375,6 +386,8 @@ export interface KeyValueStorage {
 }
 
 const isInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
+/** Entries saved before unticking existed have no `checked`: they were ticks. */
+const isCheckedField = (v: unknown): boolean => v === undefined || typeof v === 'boolean';
 
 function validMark(m: unknown): m is Mark {
   if (!m || typeof m !== 'object') return false;
@@ -383,11 +396,11 @@ function validMark(m: unknown): m is Mark {
   if (typeof r['missionKey'] !== 'string' || !isInt(r['taskId'])) return false;
   switch (r['kind']) {
     case 'dailyCheck':
-      return isInt(r['dayJdn']);
+      return isInt(r['dayJdn']) && isCheckedField(r['checked']);
     case 'dailyNumber':
       return isInt(r['dayJdn']) && isInt(r['value']);
     case 'weeklyCheck':
-      return true;
+      return isCheckedField(r['checked']);
     case 'weeklyNumber':
       return isInt(r['value']);
     default:
@@ -414,6 +427,12 @@ function validEntry(e: unknown): e is QueueEntry {
   );
 }
 
+function withChecked(e: QueueEntry): QueueEntry {
+  const m = e.mark;
+  if ((m.kind === 'dailyCheck' || m.kind === 'weeklyCheck') && typeof m.checked !== 'boolean') return { ...e, mark: { ...m, checked: true } };
+  return e;
+}
+
 export function parseQueue(raw: string | null): QueueData {
   if (!raw) return emptyQueue();
   try {
@@ -421,7 +440,7 @@ export function parseQueue(raw: string | null): QueueData {
     if (!v || typeof v !== 'object') return emptyQueue();
     const r = v as Record<string, unknown>;
     const userId = typeof r['userId'] === 'string' ? r['userId'] : null;
-    const entries = Array.isArray(r['entries']) ? r['entries'].filter(validEntry) : [];
+    const entries = Array.isArray(r['entries']) ? r['entries'].filter(validEntry).map(withChecked) : [];
     return { userId, entries };
   } catch {
     return emptyQueue();

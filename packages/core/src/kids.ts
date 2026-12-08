@@ -1,6 +1,6 @@
 /**
- * Pure rules for the kids' missions site (docs/KIDS_APP_PLAN.md §2.5): the three-week window, the additive-only
- * mark planner and the after-write verifier. No I/O and no HTML parser, so the Worker and tests share one copy and
+ * Pure rules for the kids' missions site (docs/KIDS_APP_PLAN.md §2.5): the three-week window, the mark planner
+ * (boxes can be ticked or unticked; numbers only go up) and the after-write verifier. No I/O and no HTML parser, so the Worker and tests share one copy and
  * the writable flags the UI sees can never drift from what the server enforces.
  */
 import { weekStartFriday } from './jdn.js';
@@ -36,14 +36,17 @@ export function isWeekInWindow(weekStartJdn: Jdn, w: KidsWindow): boolean {
   return w.weekStartJdns.includes(weekStartJdn);
 }
 
-/** The only operations the kids planner can produce: a type-level guarantee that no delete exists. */
-export type AdditiveOp = Extract<WriteOp, { op: 'addDaily' | 'addWeekly' | 'setNumber' }>;
+/**
+ * The operations the kids planner can produce. Every WriteOp kind is allowed, but the planner only emits a delete for a
+ * checkbox the child unticked, and setNumber only ever raises a value (never lowers it, never clears it to 0).
+ */
+export type KidsOp = WriteOp;
 
 /** One requested mark (the contract's Mark without clientMarkId; the array index correlates results). */
 export type KidsMarkInput =
-  | { kind: 'dailyCheck'; taskId: TaskId; dayJdn: Jdn; missionKey?: string }
+  | { kind: 'dailyCheck'; taskId: TaskId; dayJdn: Jdn; checked: boolean; missionKey?: string }
   | { kind: 'dailyNumber'; taskId: TaskId; dayJdn: Jdn; value: number; missionKey?: string }
-  | { kind: 'weeklyCheck'; taskId: TaskId; missionKey?: string }
+  | { kind: 'weeklyCheck'; taskId: TaskId; checked: boolean; missionKey?: string }
   | { kind: 'weeklyNumber'; taskId: TaskId; value: number; missionKey?: string };
 
 export type KidsRejectReason =
@@ -60,7 +63,7 @@ export type KidsRejectReason =
   | 'duplicate';
 
 export type KidsVerdict =
-  | { i: number; status: 'write'; op: AdditiveOp }
+  | { i: number; status: 'write'; op: KidsOp }
   | { i: number; status: 'already' }
   | { i: number; status: 'rejected'; reason: KidsRejectReason };
 
@@ -97,7 +100,7 @@ export function cellWritable(cell: DailyCell, weekStartJdn: Jdn, ctx: KidsRuleCo
   return (ctx.open ?? true) && isWeekInWindow(weekStartJdn, ctx.window) && dayInWindow(cell.jdn, ctx);
 }
 
-/** A weekly item the server would accept a mark for now (independent of whether it is already checked). */
+/** A weekly item the server would accept a mark (tick or untick) for now. */
 export function itemWritable(m: WeeklyCheckboxMission | WeeklyNumberMission, weekStartJdn: Jdn, ctx: KidsRuleContext): boolean {
   return (
     (ctx.open ?? true) &&
@@ -139,8 +142,8 @@ const label = (m: Mission, dayIndex?: number): string => `${m.section} / ${m.nam
 
 /**
  * Decides, per mark and in request order, whether to write it, report it as already there, or reject it.
- * jdn, mechunachId and childId of every op come from the live page, never from the request. There is no way to
- * produce a delete, and numbers must be strictly higher than the live value.
+ * jdn, mechunachId and childId of every op come from the live page, never from the request. A delete is produced only
+ * for a box the request asks to untick and the live page shows ticked; numbers must be strictly higher than the live value.
  */
 export function planKidsMarks(live: MissionWeek, marks: readonly KidsMarkInput[], ctx: KidsRuleContext): KidsVerdict[] {
   const seen = new Set<string>();
@@ -164,8 +167,10 @@ export function planKidsMarks(live: MissionWeek, marks: readonly KidsMarkInput[]
       if (c.state === 'unavailable') return reject('unavailable');
       if (ctx.open === false) return reject('week_closed');
       if (c.state === 'box') {
-        if (c.checked) return { i, status: 'already' };
-        return { i, status: 'write', op: { op: 'addDaily', childId: live.childId, taskId: c.taskId, jdn: c.jdn, label: label(t.mission, c.dayIndex) } };
+        const want = mark.kind === 'dailyCheck' ? mark.checked : true;
+        if (c.checked === want) return { i, status: 'already' };
+        const op = want ? ('addDaily' as const) : ('deleteDaily' as const);
+        return { i, status: 'write', op: { op, childId: live.childId, taskId: c.taskId, jdn: c.jdn, label: label(t.mission, c.dayIndex) } };
       }
       if (!validValue(value)) return reject('invalid_value');
       const cur = c.value ?? 0;
@@ -187,8 +192,10 @@ export function planKidsMarks(live: MissionWeek, marks: readonly KidsMarkInput[]
     if (m.jdn > ctx.todayJdn) return reject('future');
     if (ctx.open === false) return reject('week_closed');
     if (m.kind === 'weeklyCheckbox') {
-      if (m.checked) return { i, status: 'already' };
-      return { i, status: 'write', op: { op: 'addWeekly', childId: live.childId, taskId: m.taskId, jdn: m.jdn, mechunachId: m.mechunachId, label: label(m) } };
+      const want = mark.kind === 'weeklyCheck' ? mark.checked : true;
+      if (m.checked === want) return { i, status: 'already' };
+      const op = want ? ('addWeekly' as const) : ('deleteWeekly' as const);
+      return { i, status: 'write', op: { op, childId: live.childId, taskId: m.taskId, jdn: m.jdn, mechunachId: m.mechunachId, label: label(m) } };
     }
     if (!validValue(value)) return reject('invalid_value');
     const cur = m.value ?? 0;
@@ -201,7 +208,7 @@ export function planKidsMarks(live: MissionWeek, marks: readonly KidsMarkInput[]
 // ───────────── verifier ─────────────
 
 /** Which written marks the re-fetched page shows (numbers: at least the written value; another device may be higher). */
-export function verifyKidsMarks(after: MissionWeek, written: readonly { i: number; op: AdditiveOp }[]): Set<number> {
+export function verifyKidsMarks(after: MissionWeek, written: readonly { i: number; op: KidsOp }[]): Set<number> {
   const ok = new Set<number>();
   for (const { i, op } of written) {
     if (isVisible(after, op)) ok.add(i);
@@ -209,17 +216,19 @@ export function verifyKidsMarks(after: MissionWeek, written: readonly { i: numbe
   return ok;
 }
 
-function isVisible(after: MissionWeek, op: AdditiveOp): boolean {
+function isVisible(after: MissionWeek, op: KidsOp): boolean {
   for (const m of after.missions) {
     if (m.kind === 'daily') {
-      if (op.op === 'addWeekly') continue;
+      if (op.op === 'addWeekly' || op.op === 'deleteWeekly') continue;
       const c = m.cells.find((x) => (x.state === 'box' || x.state === 'number') && x.taskId === op.taskId && x.jdn === op.jdn);
       if (!c) continue;
       if (op.op === 'addDaily') return c.state === 'box' && c.checked;
+      if (op.op === 'deleteDaily') return c.state === 'box' && !c.checked;
       return c.state === 'number' && (c.value ?? 0) >= op.value;
     }
     if (m.taskId !== op.taskId) continue;
     if (op.op === 'addWeekly') return m.kind === 'weeklyCheckbox' && m.checked;
+    if (op.op === 'deleteWeekly') return m.kind === 'weeklyCheckbox' && !m.checked;
     if (op.op === 'setNumber') return m.kind === 'weeklyNumber' && (m.value ?? 0) >= op.value;
   }
   return false;

@@ -89,14 +89,16 @@ describe('createStatefulFakeSite', () => {
     expect(parseMissionPage(await c.getMissionPageHtml(SAMPLE_CHILD_ID), SAMPLE_CHILD_ID).weekStartJdn).toBe(W);
   });
 
-  test('closedPastWeeks refuses past-week writes; deletes throw', async () => {
+  test('closedPastWeeks refuses past-week writes; deletes untick', async () => {
     const site = setup({ closedPastWeeks: true });
     const c = new TzivosHashemClient({ writeDelayMs: 0 });
     await c.login('a@x.org', 'pw');
     await expect(c.addDailyMark(SAMPLE_CHILD_ID, 17956555, W - 7)).rejects.toThrow(/false/);
     await c.addDailyMark(SAMPLE_CHILD_ID, 17956555, W);
-    await expect(c.deleteDailyMark(SAMPLE_CHILD_ID, 17956555, W)).rejects.toThrow(/delete function called/);
-    expect(site.writes.map((w) => w.ok)).toEqual([false, true]);
+    expect(site.state.get(SAMPLE_CHILD_ID)?.get(`17956555:${W}`)).toBe(true);
+    await c.deleteDailyMark(SAMPLE_CHILD_ID, 17956555, W);
+    expect(site.state.get(SAMPLE_CHILD_ID)?.has(`17956555:${W}`)).toBe(false);
+    expect(site.writes.map((w) => [w.fn, w.ok])).toEqual([['add_daily_task_mark2', false], ['add_daily_task_mark2', true], ['delete_daily_task_mark2', true]]);
     expect(site.deletes.length).toBe(1);
   });
 

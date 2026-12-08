@@ -106,35 +106,31 @@ From `core/client.ts` and `core/sync.ts`:
 3. **Minimal reading, Hebrew first.** The Hebrew term is the large label; English is the smaller second
    line. Long descriptions are behind a "?" on each tile.
 4. **One thing per screen.** A day is the unit. No tables, no grids of 7 × 23 boxes.
-5. **Forgiving.** A wrong tap can be taken back for a few seconds (§2.3). Nothing a child can reach
-   deletes anything.
+5. **Forgiving.** A wrong tap can be taken back for a few seconds, and a saved tick can be unticked by
+   tapping it again (§2.3).
 6. **Encouraging, and honest.** The app celebrates *reporting*, not a perfect score. An unfilled mission
    is just an empty tile: no red, no "missed", no streaks that punish a gap, no nagging to tick
    everything. A child should never feel pushed to tick something they did not do.
-7. **Additive only.** Same safety rule as the rest of the repo. The kids' site never sends
-   `delete_daily_task_mark2` or `delete_task_mark`, and never clears a number to 0.
+7. **Numbers only go up; boxes toggle.** The kids' site sends `delete_daily_task_mark2` / `delete_task_mark`
+   only when a child unticks a box (revised 2026-12-08), and never clears or lowers a number.
 8. **Nothing but missions.** No account settings, prizes, shop, chat or links out in the child's area.
 9. **Calm on Shabbos and Yom Tov.** The site shows a "see you after Shabbos" screen and accepts no
    input (§4.4).
 
 ### 2.3 What happens when a child wants to un-check something
 
-Three cases, in order of how often they happen:
+> **Revised 2026-12-08 (owner decision):** a child can untick a box by tapping it again, as on the official site.
 
 1. **Tapped by mistake, noticed right away.** Every tap is held on the device for a short "take-back"
    window (5 seconds, or until the child leaves the screen) before it is sent. During that time the tile
    shows a soft "just tapped" state and tapping it again cancels it. Nothing was sent, so nothing has to
-   be deleted. This covers almost all mistakes.
-2. **Already saved.** The tile is solid and locked. Tapping it gives a friendly wiggle and a small
-   bubble with the parent icon: "כבר נשמר · Saved! Ask a parent to change it." Parents fix it on
-   tzivoshashem.com (link inside the parent area).
-3. **Wrong number.** A saved number can always be raised by the child. Lowering a saved number is a
-   correction and goes through the parent gate (§9.1); it can go down to 1, never to 0. Until the number
-   is sent (take-back window), the child can change it freely.
-
-This is deliberately stricter than the official site, which lets a child un-tick. The reasons are that
-the helper is unofficial and should not be able to remove a family's records, and that a sibling on a
-shared tablet should not be able to wipe someone's week.
+   be deleted.
+2. **Already saved.** Tapping a saved box unticks it: the tile goes back to empty at once and the untick
+   is held and sent like a tick (so a second tap within the window takes the untick back). Boxes the kids
+   site can no longer change (outside the window, or in a week the official site has closed) still give
+   the wiggle and "כבר נשמר · Saved! Ask a parent to change it."
+3. **Wrong number.** A saved number can always be raised by the child, never lowered or cleared from
+   this site. Until the number is sent (take-back window), the child can change it freely.
 
 ---
 
@@ -967,7 +963,7 @@ One endpoint takes `{childId, weekStartJdn, marks[]}` where a mark is
 3. fetches and parses the live week (`fetchWeek`, which also guards against a wrong week);
 4. for each mark, finds the live control by task ID and day and **rebuilds the write from the live
    page**, never from client-supplied IDs alone. It drops anything that is: not found, already done,
-   future, unavailable, disabled or tester-verified, outside its active range, a removal, a number set
+   future, unavailable, disabled or tester-verified, outside its active range, an untick of an empty box, a number set
    to 0, or a number lowered without the parent flag;
 5. applies the remaining writes with the existing throttle;
 6. calls `updateMedalsRanks` once;
@@ -1036,7 +1032,8 @@ children, not security; the real protection is the session and the server rules.
 - The child's colour tints every screen and the name sits in the header, so the wrong profile is
   noticed quickly.
 - The picker appears on every cold start (§3.3).
-- Additive-only limits the damage a sibling can do: they can add marks, not remove them.
+- A sibling can untick boxes (revised 2026-12-08) but cannot lower or clear numbers; unticks follow the same
+  window and closed-week rules as ticks.
 - Optional later: a per-child picture code (three animals in order) before opening a profile (§11).
 
 ### 9.3 Session
@@ -1153,7 +1150,7 @@ Move files first with no behaviour change, keep tests green, then build `apps/ki
 - Shabbos / Yom Tov screen using the time-zone default city.
 - Parent gate and parent area (sign out, language, link to the official site).
 - Error, offline, expired-session and site-down screens.
-- Server-side enforcement: own children, window, additive-only, no future days, rate limits.
+- Server-side enforcement: own children, window, numbers only rise, unticks only for ticked writable boxes, no future days, rate limits.
 
 **Later**
 
