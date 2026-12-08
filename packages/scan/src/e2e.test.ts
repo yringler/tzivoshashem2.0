@@ -102,9 +102,13 @@ describe('end-to-end with the real printed sheet', () => {
     ['razor-sharp shadow edge', { lightMin: 0.8, shadow: { depth: 0.6, softness: 0.002 } }],
     ['dim room, shadow, vignette', { lightMin: 0.7, blur: 2, exposure: 0.5, shotNoise: 12, noise: 3, shadow: { depth: 0.5, softness: 0.02 }, vignette: 0.4 }],
     ['very dim, noisy', { lightMin: 0.7, exposure: 0.42, shotNoise: 14, noise: 3 }],
+    // Lens distortion bends the page so mid-page boxes land ~1 mm off the corner-marker homography;
+    // without per-box registration the box's own border falls inside the measured area.
+    ['wide-angle lens + sharpening', { lightMin: 0.7, exposure: 0.65, sharpen: 1.2, lens: 0.08 }],
+    ['strong lens distortion', { lightMin: 0.8, sharpen: 1, lens: 0.12 }],
   ];
   lighting.forEach(([name, light], n) => {
-    it(`ignores shading: ${name}`, async () => {
+    it(`ignores lighting/lens: ${name}`, async () => {
       const png = await htmlToPng(html, 0, 254);
       const [rgba] = await decodeImageBytes(new Uint8Array(png));
       const canvas = PageCanvas.fromImage(toGray(rgba!), layout.page);

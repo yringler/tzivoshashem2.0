@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { LayoutCell } from '@th/core/layout';
 import { closing } from './image.js';
-import { readCell } from './readCells.js';
+import { paperModel, readCell, readCells } from './readCells.js';
 import { PageCanvas, makeRng } from './testing/synth.js';
 
 const PX = 8;
 const box = (x: number, y: number): LayoutCell => ({ kind: 'checkbox', page: 0, missionKey: 'k', rect: { x, y, w: 6.5, h: 6.5 } });
 
 /** 60×30 mm of paper with printed box outlines; `shade(xMm)` multiplies the light. */
-function sheet(shade: (xMm: number) => number, draw?: (c: PageCanvas) => void) {
+function sheet(shade: (xMm: number) => number, draw?: (c: PageCanvas) => void, outlines = true) {
   const c = new PageCanvas({ w: 60, h: 30 }, PX, 245);
-  for (const x of [5, 15, 25, 35, 45]) c.strokeRect(box(x, 12).rect, 0.4, 140);
+  if (outlines) for (const x of [5, 15, 25, 35, 45]) c.strokeRect(box(x, 12).rect, 0.4, 140);
   draw?.(c);
   const rng = makeRng(1);
   const { width, data } = c.img;
@@ -50,5 +50,21 @@ describe('readCell under uneven light', () => {
     const out = closing({ width: w, height: 1, data }, 3).data;
     expect(out[8]).toBe(200);
     expect([...out.slice(15, 25)]).toEqual([...data.slice(15, 25)]);
+  });
+});
+
+describe('readCells registration', () => {
+  it('finds boxes printed ~1 mm off their layout position and reads them as empty / checked', () => {
+    // Layout says boxes at y = 12; the photo has them 0.9 mm right and 0.8 mm down (lens/curl).
+    const cells: LayoutCell[] = [5, 15, 25, 35, 45].map((x) => ({ ...box(x, 12), dayIndex: x }));
+    const img = sheet(() => 1, (c) => {
+      for (const x of [5, 15, 25, 35, 45]) c.strokeRect({ x: x + 0.9, y: 12.8, w: 6.5, h: 6.5 }, 0.4, 140);
+      c.polyline([{ x: 26.5, y: 16.5 }, { x: 28, y: 18 }, { x: 31, y: 14 }], 0.6, 90, makeRng(2));
+    }, false);
+    const layout = { v: 1, layoutHash: 'x', page: { w: 60, h: 30 }, pages: 1, qrRect: { x: 0, y: 0, w: 1, h: 1 }, cells, missions: [] } as never;
+    const unregistered = readCells(img, layout, 0, PX, { register: false });
+    expect(unregistered.some((r) => r.kind === 'checkbox' && r.decision !== 'empty' && r.dayIndex !== 25)).toBe(true);
+    const r = readCells(img, layout, 0, PX, { paper: paperModel(img, PX) });
+    expect(r.map((x) => (x.kind === 'checkbox' ? x.decision : ''))).toEqual(['empty', 'empty', 'checked', 'empty', 'empty']);
   });
 });

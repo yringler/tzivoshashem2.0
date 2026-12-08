@@ -287,6 +287,14 @@ export interface PhotoOptions {
   exposure?: number;
   /** Shot-like noise: sigma grows with sqrt(brightness), sigma = shotNoise × sqrt(v / 255). */
   shotNoise?: number;
+  /**
+   * Radial lens distortion k (barrel for k > 0): a photo pixel at normalised radius r (1 = frame
+   * corner) shows the scene point at r × (1 + k r²). Bends straight lines, which the corner-marker
+   * homography cannot model, so boxes mid-page land off their layout position.
+   */
+  lens?: number;
+  /** Phone-style unsharp mask amount (bright/dark halos beside edges), radius 2 px. */
+  sharpen?: number;
 }
 
 export interface Photo {
@@ -345,10 +353,18 @@ export function photograph(pageImg: GrayImage, page: { w: number; h: number }, o
   const soft = Math.max(1, (sh?.softness ?? 0) * ph);
   const vig = opts.vignette ?? 0;
   const exposure = opts.exposure ?? 1;
+  const lens = opts.lens ?? 0;
   const out = new Uint8Array(W * Hh);
   for (let y = 0; y < Hh; y++) {
     for (let x = 0; x < W; x++) {
-      const p = apply(Hinv, x + 0.5, y + 0.5);
+      let qx = x + 0.5;
+      let qy = y + 0.5;
+      if (lens) {
+        const f = 1 + (lens * ((qx - cx) ** 2 + (qy - cy) ** 2)) / (diag * diag);
+        qx = cx + (qx - cx) * f;
+        qy = cy + (qy - cy) * f;
+      }
+      const p = apply(Hinv, qx, qy);
       let v: number;
       if (p.x >= 0 && p.y >= 0 && p.x < page.w && p.y < page.h) v = sampleBilinear(pageImg, p.x * rs, p.y * rs);
       else v = 95 + 10 * Math.sin(x * 0.05) * Math.cos(y * 0.031);
@@ -370,6 +386,13 @@ export function photograph(pageImg: GrayImage, page: { w: number; h: number }, o
   }
   let g: GrayImage = { width: W, height: Hh, data: out };
   if (opts.blur) g = boxBlur(g, opts.blur);
+  if (opts.sharpen) {
+    const b = boxBlur(g, 2);
+    const a = opts.sharpen;
+    const d = new Uint8Array(g.data.length);
+    for (let i = 0; i < d.length; i++) d[i] = Math.max(0, Math.min(255, Math.round(g.data[i]! + a * (g.data[i]! - b.data[i]!))));
+    g = { width: W, height: Hh, data: d };
+  }
   const sigma = opts.noise ?? 0;
   const shot = opts.shotNoise ?? 0;
   const rgba = new Uint8ClampedArray(W * Hh * 4);
