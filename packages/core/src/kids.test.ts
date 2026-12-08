@@ -7,7 +7,7 @@ import {
   kidsWindow,
   planKidsMarks,
   verifyKidsMarks,
-  type AdditiveOp,
+  type KidsOp,
   type KidsMarkInput,
   type KidsRuleContext,
 } from './kids.js';
@@ -52,7 +52,7 @@ describe('planKidsMarks', () => {
   test('unchecked daily box in the window → addDaily with jdn/childId from the live page', () => {
     const week = sampleWeek();
     const taskId = taskOf('1:0', 1);
-    const [v] = planKidsMarks(week, [{ kind: 'dailyCheck', taskId, dayJdn: W + 1 }], ctx);
+    const [v] = planKidsMarks(week, [{ kind: 'dailyCheck', checked: true, taskId, dayJdn: W + 1 }], ctx);
     expect(v).toEqual({ i: 0, status: 'write', op: expect.objectContaining({ op: 'addDaily', childId: week.childId, taskId, jdn: W + 1 }) });
   });
 
@@ -61,42 +61,63 @@ describe('planKidsMarks', () => {
     const c = daily(week, '1:0').cells[0];
     if (c?.state !== 'box') throw new Error('expected box');
     c.checked = true;
-    expect(planKidsMarks(week, [{ kind: 'dailyCheck', taskId: c.taskId, dayJdn: W }], ctx)[0]).toEqual({ i: 0, status: 'already' });
+    expect(planKidsMarks(week, [{ kind: 'dailyCheck', checked: true, taskId: c.taskId, dayJdn: W }], ctx)[0]).toEqual({ i: 0, status: 'already' });
+  });
+
+  test('checked:false on a ticked box → deleteDaily / deleteWeekly from the live page; on an empty box → already', () => {
+    const week = sampleWeek();
+    const c = daily(week, '1:0').cells[0];
+    if (c?.state !== 'box') throw new Error('expected box');
+    c.checked = true;
+    const w = weeklyCheckbox(week, '8:0');
+    w.checked = true;
+    const v = planKidsMarks(
+      week,
+      [
+        { kind: 'dailyCheck', checked: false, taskId: c.taskId, dayJdn: W },
+        { kind: 'weeklyCheck', checked: false, taskId: w.taskId },
+        { kind: 'dailyCheck', checked: false, taskId: taskOf('1:0', 1), dayJdn: W + 1 },
+      ],
+      { todayJdn: W + 1, window: kidsWindow(W + 1) },
+    );
+    expect(v[0]).toEqual({ i: 0, status: 'write', op: expect.objectContaining({ op: 'deleteDaily', childId: week.childId, taskId: c.taskId, jdn: W }) });
+    expect(v[1]).toEqual({ i: 1, status: 'write', op: expect.objectContaining({ op: 'deleteWeekly', taskId: w.taskId, jdn: w.jdn, mechunachId: null }) });
+    expect(v[2]).toEqual({ i: 2, status: 'already' });
   });
 
   test('future day (after today) → future; day before the window → outside_window', () => {
     const week = sampleWeek();
     const taskId = taskOf('1:0');
-    const [future] = planKidsMarks(week, [{ kind: 'dailyCheck', taskId, dayJdn: W + 3 }], ctx);
+    const [future] = planKidsMarks(week, [{ kind: 'dailyCheck', checked: true, taskId, dayJdn: W + 3 }], ctx);
     expect(future).toEqual({ i: 0, status: 'rejected', reason: 'future' });
     // Same page, but "today" is three weeks later: the week is no longer in the window at all.
     const later = kidsWindow(TODAY + 21);
-    const [old] = planKidsMarks(week, [{ kind: 'dailyCheck', taskId, dayJdn: W }], { todayJdn: TODAY + 21, window: later });
+    const [old] = planKidsMarks(week, [{ kind: 'dailyCheck', checked: true, taskId, dayJdn: W }], { todayJdn: TODAY + 21, window: later });
     expect(old).toEqual({ i: 0, status: 'rejected', reason: 'outside_window' });
   });
 
   test('a box cell whose day is after today is still future (client clock ahead of the page)', () => {
     const week = sampleWeek();
     const taskId = taskOf('1:0', 2);
-    const [v] = planKidsMarks(week, [{ kind: 'dailyCheck', taskId, dayJdn: W + 2 }], { todayJdn: W + 1, window: kidsWindow(W + 1) });
+    const [v] = planKidsMarks(week, [{ kind: 'dailyCheck', checked: true, taskId, dayJdn: W + 2 }], { todayJdn: W + 1, window: kidsWindow(W + 1) });
     expect(v).toEqual({ i: 0, status: 'rejected', reason: 'future' });
   });
 
   test('unavailable cell → unavailable', () => {
     const week = sampleWeek();
     const taskId = taskOf('2:4', 1); // Hallel: day 0 is unavailable
-    expect(planKidsMarks(week, [{ kind: 'dailyCheck', taskId, dayJdn: W }], ctx)[0]).toEqual({ i: 0, status: 'rejected', reason: 'unavailable' });
+    expect(planKidsMarks(week, [{ kind: 'dailyCheck', checked: true, taskId, dayJdn: W }], ctx)[0]).toEqual({ i: 0, status: 'rejected', reason: 'unavailable' });
   });
 
   test('unknown taskId → not_found; wrong kind → kind_mismatch', () => {
     const week = sampleWeek();
     const marks: KidsMarkInput[] = [
-      { kind: 'dailyCheck', taskId: 1, dayJdn: W },
-      { kind: 'weeklyCheck', taskId: taskOf('1:0') },
+      { kind: 'dailyCheck', checked: true, taskId: 1, dayJdn: W },
+      { kind: 'weeklyCheck', checked: true, taskId: taskOf('1:0') },
       { kind: 'dailyNumber', taskId: taskOf('1:0'), dayJdn: W, value: 3 },
-      { kind: 'dailyCheck', taskId: taskOf('4:0'), dayJdn: W },
+      { kind: 'dailyCheck', checked: true, taskId: taskOf('4:0'), dayJdn: W },
       { kind: 'weeklyNumber', taskId: weeklyCheckbox(week, '5:1').taskId, value: 3 },
-      { kind: 'dailyCheck', taskId: weeklyCheckbox(week, '5:1').taskId, dayJdn: W },
+      { kind: 'dailyCheck', checked: true, taskId: weeklyCheckbox(week, '5:1').taskId, dayJdn: W },
     ];
     expect(planKidsMarks(week, marks, ctx).map((v) => (v.status === 'rejected' ? v.reason : v.status))).toEqual([
       'not_found',
@@ -111,7 +132,7 @@ describe('planKidsMarks', () => {
   test('duplicate target in one request → first wins', () => {
     const week = sampleWeek();
     const taskId = taskOf('1:0');
-    const v = planKidsMarks(week, [{ kind: 'dailyCheck', taskId, dayJdn: W }, { kind: 'dailyCheck', taskId, dayJdn: W }, { kind: 'dailyCheck', taskId, dayJdn: W + 1 }], ctx);
+    const v = planKidsMarks(week, [{ kind: 'dailyCheck', checked: true, taskId, dayJdn: W }, { kind: 'dailyCheck', checked: true, taskId, dayJdn: W }, { kind: 'dailyCheck', checked: true, taskId, dayJdn: W + 1 }], ctx);
     expect(v.map((x) => x.status)).toEqual(['write', 'rejected', 'write']);
     expect(v[1]).toEqual({ i: 1, status: 'rejected', reason: 'duplicate' });
   });
@@ -163,7 +184,7 @@ describe('planKidsMarks', () => {
   test('weekly checkbox: addWeekly with the live jdn and mechunachId', () => {
     const week = sampleWeek();
     const m = weeklyCheckbox(week, '8:0');
-    const [v] = planKidsMarks(week, [{ kind: 'weeklyCheck', taskId: m.taskId }], ctx);
+    const [v] = planKidsMarks(week, [{ kind: 'weeklyCheck', checked: true, taskId: m.taskId }], ctx);
     expect(v).toEqual({ i: 0, status: 'write', op: expect.objectContaining({ op: 'addWeekly', taskId: m.taskId, jdn: m.jdn, mechunachId: null }) });
   });
 
@@ -177,9 +198,9 @@ describe('planKidsMarks', () => {
     const v = planKidsMarks(
       week,
       [
-        { kind: 'weeklyCheck', taskId: pasuk.taskId },
-        { kind: 'weeklyCheck', taskId: verified.taskId },
-        { kind: 'weeklyCheck', taskId: kinus.taskId },
+        { kind: 'weeklyCheck', checked: true, taskId: pasuk.taskId },
+        { kind: 'weeklyCheck', checked: true, taskId: verified.taskId },
+        { kind: 'weeklyCheck', checked: true, taskId: kinus.taskId },
       ],
       ctx,
     );
@@ -191,7 +212,7 @@ describe('planKidsMarks', () => {
     const shabbos = weeklyCheckbox(week, '8:0'); // Kabolas Shabbos: jdn = Saturday
     expect(shabbos.jdn).toBe(W + 1);
     const friday: KidsRuleContext = { todayJdn: W, window: kidsWindow(W) };
-    const [v] = planKidsMarks(week, [{ kind: 'weeklyCheck', taskId: shabbos.taskId }], friday);
+    const [v] = planKidsMarks(week, [{ kind: 'weeklyCheck', checked: true, taskId: shabbos.taskId }], friday);
     expect(v).toEqual({ i: 0, status: 'rejected', reason: 'future' });
     expect(itemWritable(shabbos, W, friday)).toBe(false);
     expect(itemWritable(shabbos, W, { todayJdn: W + 1, window: kidsWindow(W + 1) })).toBe(true);
@@ -199,13 +220,13 @@ describe('planKidsMarks', () => {
 
   test('a closed week rejects every writable mark with week_closed', () => {
     const week = sampleWeek();
-    const v = planKidsMarks(week, [{ kind: 'dailyCheck', taskId: taskOf('1:0'), dayJdn: W }], { ...ctx, open: false });
+    const v = planKidsMarks(week, [{ kind: 'dailyCheck', checked: true, taskId: taskOf('1:0'), dayJdn: W }], { ...ctx, open: false });
     expect(v[0]).toEqual({ i: 0, status: 'rejected', reason: 'week_closed' });
   });
 
   test('a page outside the window: everything outside_window', () => {
     const week = sampleWeek();
-    const v = planKidsMarks(week, [{ kind: 'weeklyCheck', taskId: weeklyCheckbox(week, '8:0').taskId }], { todayJdn: TODAY - 7, window: kidsWindow(TODAY - 7) });
+    const v = planKidsMarks(week, [{ kind: 'weeklyCheck', checked: true, taskId: weeklyCheckbox(week, '8:0').taskId }], { todayJdn: TODAY - 7, window: kidsWindow(TODAY - 7) });
     expect(v[0]).toEqual({ i: 0, status: 'rejected', reason: 'outside_window' });
   });
 
@@ -214,9 +235,9 @@ describe('planKidsMarks', () => {
     const marks: KidsMarkInput[] = [];
     for (const m of week.missions) {
       if (m.kind === 'daily') {
-        for (const c of m.cells) if (c.state === 'box') marks.push({ kind: 'dailyCheck', taskId: c.taskId, dayJdn: c.jdn });
+        for (const c of m.cells) if (c.state === 'box') marks.push({ kind: 'dailyCheck', checked: true, taskId: c.taskId, dayJdn: c.jdn });
         else if (c.state === 'number') marks.push({ kind: 'dailyNumber', taskId: c.taskId, dayJdn: c.jdn, value: 1 });
-      } else if (m.kind === 'weeklyCheckbox') marks.push({ kind: 'weeklyCheck', taskId: m.taskId });
+      } else if (m.kind === 'weeklyCheckbox') marks.push({ kind: 'weeklyCheck', checked: true, taskId: m.taskId });
       else marks.push({ kind: 'weeklyNumber', taskId: m.taskId, value: 1 });
     }
     const ops = planKidsMarks(week, marks, ctx).flatMap((v) => (v.status === 'write' ? [v.op.op] : []));
@@ -232,7 +253,7 @@ describe('verifyKidsMarks', () => {
     const num = taskOf('4:0');
     const weekly = weeklyCheckbox(before, '8:0');
     const wn = weeklyNumber(before, '5:0');
-    const written: { i: number; op: AdditiveOp }[] = [
+    const written: { i: number; op: KidsOp }[] = [
       { i: 0, op: { op: 'addDaily', childId: 1, taskId: box, jdn: W, label: '' } },
       { i: 1, op: { op: 'setNumber', childId: 1, taskId: num, jdn: W, value: 4, label: '' } },
       { i: 2, op: { op: 'addWeekly', childId: 1, taskId: weekly.taskId, jdn: weekly.jdn, mechunachId: null, label: '' } },
@@ -249,6 +270,22 @@ describe('verifyKidsMarks', () => {
     weeklyCheckbox(after, '8:0').checked = true;
     weeklyNumber(after, '5:0').value = 6; // lower than written: not confirmed
     expect(verifyKidsMarks(after, written)).toEqual(new Set([0, 1, 2]));
+  });
+
+  test('confirms unticks once the box is empty', () => {
+    const week = sampleWeek();
+    const box = taskOf('1:0');
+    const weekly = weeklyCheckbox(week, '8:0');
+    const written: { i: number; op: KidsOp }[] = [
+      { i: 0, op: { op: 'deleteDaily', childId: 1, taskId: box, jdn: W, label: '' } },
+      { i: 1, op: { op: 'deleteWeekly', childId: 1, taskId: weekly.taskId, jdn: weekly.jdn, mechunachId: null, label: '' } },
+    ];
+    expect(verifyKidsMarks(week, written)).toEqual(new Set([0, 1]));
+    const c0 = daily(week, '1:0').cells[0];
+    if (c0?.state !== 'box') throw new Error('shape');
+    c0.checked = true;
+    weekly.checked = true;
+    expect(verifyKidsMarks(week, written)).toEqual(new Set());
   });
 });
 

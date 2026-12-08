@@ -1,6 +1,6 @@
 /**
  * Contract-typed in-memory API (test and preview only; never bundled into app.js). It turns a parsed site week
- * (core MissionWeek) into contract KidsWeeks for the three weeks of the window and applies marks additively,
+ * (core MissionWeek) into contract KidsWeeks for the three weeks of the window and applies marks (ticks, unticks, raised numbers),
  * the way docs/KIDS_APP_PLAN.md §2.5 describes the real Worker. Used by store tests and scripts/ui-preview.ts.
  */
 import { isRangeActive } from '@th/core/sync';
@@ -197,9 +197,10 @@ export function createMockApi(o: MockOptions): MockApi {
         if (m.kind === 'dailyNumber' || m.kind === 'weeklyNumber') {
           if (!Number.isInteger(m.value) || m.value < 1 || m.value > 999) return { clientMarkId: m.clientMarkId, status: 'rejected', reason: 'invalid_value' };
           if (typeof prev === 'number' && prev >= m.value) return { clientMarkId: m.clientMarkId, status: prev === m.value ? 'already' : 'rejected', ...(prev === m.value ? {} : { reason: 'not_higher' as const }) } as MarkResult;
-        } else if (prev === true) return { clientMarkId: m.clientMarkId, status: 'already' };
+        } else if ((prev === true) === m.checked) return { clientMarkId: m.clientMarkId, status: 'already' };
         if (o.failRate && Math.random() < o.failRate) return { clientMarkId: m.clientMarkId, status: 'failed' };
-        s.set(k, m.kind === 'dailyNumber' || m.kind === 'weeklyNumber' ? m.value : true);
+        if ((m.kind === 'dailyCheck' || m.kind === 'weeklyCheck') && !m.checked) s.delete(k);
+        else s.set(k, m.kind === 'dailyNumber' || m.kind === 'weeklyNumber' ? m.value : true);
         return { clientMarkId: m.clientMarkId, status: 'saved' };
       });
       flushes++;

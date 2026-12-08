@@ -7,7 +7,7 @@ const entry = (state: QueueEntryState): QueueEntry => ({
   userId: 'u',
   childId: 1,
   weekStartJdn: 2461379,
-  mark: { clientMarkId: `m-${state}`, missionKey: '1:0', taskId: 1, kind: 'dailyCheck', dayJdn: 2461379 },
+  mark: { clientMarkId: `m-${state}`, missionKey: '1:0', taskId: 1, kind: 'dailyCheck', dayJdn: 2461379, checked: true },
   state,
   heldUntil: 0,
   attempts: 0,

@@ -324,13 +324,13 @@ describe('GET /api/week', () => {
 });
 
 describe('kids Worker source', () => {
-  test('contains no way to remove a mark', () => {
+  test('has no paper-sheets removals flag (only a child\'s own untick removes a mark)', () => {
     const dir = new URL('.', import.meta.url).pathname;
     const files = readdirSync(dir).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'));
     expect(files).toContain('marks.ts');
     for (const f of files) {
       const src = readFileSync(join(dir, f), 'utf8');
-      for (const banned of ['deleteDailyMark', 'deleteWeeklyMark', 'delete_functions', 'allowRemovals', 'deleteDaily', 'deleteWeekly']) {
+      for (const banned of ['delete_functions', 'allowRemovals']) {
         expect(src, `${f} mentions ${banned}`).not.toContain(banned);
       }
     }

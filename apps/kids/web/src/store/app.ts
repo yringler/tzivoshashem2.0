@@ -25,7 +25,7 @@ import {
   type LangMode,
   type Prefs,
 } from '../prefs.js';
-import { type AppliedResults, type Batch, type MarkTarget, type QueueData, dropSatisfied, dropWeek, emptyQueue, entryFor, forUser, loadQueue, markValue, newClientMarkId, onStart, pruneToWindow, releaseHeld, saveQueue, setNumber, tapCheck } from './queue.js';
+import { type AppliedResults, type Batch, type MarkTarget, type QueueData, dropSatisfied, dropWeek, emptyQueue, entryFor, forUser, loadQueue, markChecked, markValue, newClientMarkId, onStart, pruneToWindow, releaseHeld, saveQueue, setNumber, tapCheck } from './queue.js';
 import { Flusher } from './flusher.js';
 import { createStore, useStore } from './store.js';
 
@@ -232,7 +232,7 @@ export function stateOfTile(s: AppState, childId: ChildId, weekStartJdn: Jdn, t:
   const e = entryFor(s.queue, childId, t.taskId, t.dayJdn);
   return tileState(
     { serverDone: tileServerDone(t), writable: t.writable, closed: isWeekClosed(s, childId, weekStartJdn), control: t.kind === 'dailyNumber' || t.kind === 'weeklyNumber' ? 'number' : 'check' },
-    e?.state ?? null,
+    e ? { state: e.state, checked: markChecked(e.mark) } : null,
   );
 }
 
@@ -561,21 +561,22 @@ function refuse(childId: ChildId, t: DayTile, bubble: boolean, weekStartJdn?: Jd
   else if (weekStartJdn !== undefined && isWeekClosed(get(), childId, weekStartJdn)) toast(S.weekClosed);
 }
 
-/** Tap on a check tile (daily box / weekly checkbox). */
+/** Tap on a check tile (daily box / weekly checkbox): ticks an empty tile, unticks a ticked one. */
 export function tapTile(weekStartJdn: Jdn, t: DayTile): void {
   const s = get();
   const childId = s.childId;
   if (childId === null || s.lock.locked) return;
   const st = stateOfTile(s, childId, weekStartJdn, t);
-  if (st === 'saved') return refuse(childId, t, true);
   if (st === 'locked') return refuse(childId, t, false, weekStartJdn);
+  // Ticked on a day or week this site can no longer change (outside the window, or closed): a parent fixes it.
+  if (st === 'saved' && (!t.writable || isWeekClosed(s, childId, weekStartJdn))) return refuse(childId, t, true);
   const tg = target(childId, weekStartJdn, t);
   if (!tg) return;
-  const r = tapCheck(s.queue, tg, now(), newClientMarkId);
+  const r = tapCheck(s.queue, tg, tileServerDone(t), now(), newClientMarkId);
   setQueue(r.queue);
-  if (r.outcome === 'held' || r.outcome === 'retried') play('pop');
+  if (r.outcome === 'tick' || r.outcome === 'retried') play('pop');
   flusher.schedule(childId);
-  if (r.outcome === 'held') maybeCelebrateSection(childId, t);
+  if (r.outcome === 'tick') maybeCelebrateSection(childId, t);
 }
 
 const confirmedBig = new Set<string>();
@@ -650,7 +651,7 @@ export function imDone(): void {
   let q = releaseHeld(s.queue, childId);
   if (d?.report && !tileServerDone(d.report) && d.report.writable && !isWeekClosed(s, childId, d.weekStartJdn) && !entryFor(q, childId, d.report.taskId, d.report.dayJdn)) {
     const tg = target(childId, d.weekStartJdn, d.report);
-    if (tg) q = releaseHeld(tapCheck(q, tg, now(), newClientMarkId).queue, childId);
+    if (tg) q = releaseHeld(tapCheck(q, tg, false, now(), newClientMarkId).queue, childId);
   }
   setQueue(q);
   const jdn = s.dayJdn;
@@ -699,9 +700,10 @@ function onResponse(batch: Batch, res: MarksResponse, applied: AppliedResults): 
   acceptWeek(res.week);
   const justSaved = { ...get().justSaved };
   const t = now();
-  for (const e of applied.saved) justSaved[`${e.childId}:${e.mark.missionKey}@${'dayJdn' in e.mark ? e.mark.dayJdn : 'w'}`] = t;
+  const ticked = applied.saved.filter((e) => markChecked(e.mark) !== false);
+  for (const e of ticked) justSaved[`${e.childId}:${e.mark.missionKey}@${'dayJdn' in e.mark ? e.mark.dayJdn : 'w'}`] = t;
   set({ justSaved });
-  if (applied.saved.length > 0) play('chime');
+  if (ticked.length > 0) play('chime');
   if (applied.rejected.some((r) => r.reason === 'not_found' || r.reason === 'kind_mismatch')) void ensureWeek(batch.childId, batch.weekStartJdn, { force: true });
   if (applied.rejected.some((r) => r.reason === 'week_closed') || res.week.status === 'closed') {
     const ws = batch.weekStartJdn;

@@ -7,7 +7,7 @@
  *   3. applyState        sets the stored marks (checked boxes, number values)
  *
  * All three go through node-html-parser, so the result is read back by the real parser.
- * Delete functions are recorded and, unless `allowDeletes` is set, throw: a kids test must never reach them.
+ * Delete functions (delete_daily_task_mark2, delete_task_mark) untick a box; they are recorded in `writes` and `deletes`.
  */
 import { parse, type HTMLElement } from 'node-html-parser';
 import { dateFromJdn, weekStartFriday } from '@th/core/jdn';
@@ -35,8 +35,6 @@ export interface StatefulFakeSiteOptions extends Omit<FakeSiteOptions, 'missionH
   rankEvery?: number;
   /** Writes return OK but are not kept (exercises the "unverified" path). */
   dropWrites?: boolean;
-  /** Record delete calls instead of throwing. */
-  allowDeletes?: boolean;
 }
 
 export type MarkState = Map<string, true | number>;
@@ -195,7 +193,8 @@ export function createStatefulFakeSite(opts: StatefulFakeSiteOptions): StatefulF
     writesSinceMedals++;
     if (opts.dropWrites) return true;
     const s = stateOf(childId);
-    if (value === undefined) s.set(`${taskId}:${jdn}`, true);
+    if (fn.startsWith('delete_')) s.delete(`${taskId}:${jdn}`);
+    else if (value === undefined) s.set(`${taskId}:${jdn}`, true);
     else if (value === 0) s.delete(`${taskId}:${jdn}`);
     else s.set(`${taskId}:${jdn}`, value);
     return true;
@@ -236,8 +235,10 @@ export function createStatefulFakeSite(opts: StatefulFakeSiteOptions): StatefulF
       }
       case '/delete_functions.php': {
         deletes.push(url.search);
-        if (!opts.allowDeletes) throw new Error(`fake site: delete function called (${url.searchParams.get('function_name') ?? '?'})`);
-        return new Response('1');
+        const fn = url.searchParams.get('function_name') ?? '';
+        const params = (url.searchParams.get('parameters') ?? '').split(',');
+        if (fn !== 'delete_daily_task_mark2' && fn !== 'delete_task_mark') return new Response('false');
+        return new Response(write(fn, params) ? '1' : 'false');
       }
       case '/ajax/updateMedalsRanks.php': {
         const form = new URLSearchParams(typeof init?.body === 'string' ? init.body : '');
