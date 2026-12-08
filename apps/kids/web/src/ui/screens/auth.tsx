@@ -1,6 +1,6 @@
 /** Sign in, check your inbox, connect Tzivos Hashem (design §3.1, §3.2). Parent-facing. */
 import { useState } from 'preact/hooks';
-import { S } from '../../content/strings.js';
+import { PRIVACY_URL, S } from '../../content/strings.js';
 import { Icon } from '../../icons/Icon.js';
 import { connect, requestLink, store, useApp } from '../../store/app.js';
 import { Label } from '../bits.js';
@@ -54,7 +54,10 @@ export function SignIn(props: { error?: string }) {
       </form>
       <Label t={S.kidsAskParent} class="auth__kids" tag="p" />
       <p class="muted" lang="en" dir="ltr">
-        {S.unofficial.en}
+        {S.unofficial.en}{' '}
+        <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">
+          {S.privacyPolicy.en}
+        </a>
       </p>
     </main>
   );
@@ -115,7 +118,12 @@ export function Connect(props: { error?: string }) {
         <button class="big-btn big-btn--primary" type="submit" disabled={busy}>
           <Label t={busy ? S.working : S.connectButton} />
         </button>
-        <p class="privacy">{S.connectPrivacy.en}</p>
+        <p class="privacy">
+          {S.connectPrivacy.en}{' '}
+          <a href={PRIVACY_URL} target="_blank" rel="noopener noreferrer">
+            {S.privacyPolicy.en}
+          </a>
+        </p>
       </form>
     </main>
   );

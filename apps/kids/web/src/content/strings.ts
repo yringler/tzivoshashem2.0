@@ -7,6 +7,9 @@ import type { Bilingual } from './glossary.js';
 
 const en = (text: string): Bilingual => ({ he: '', en: text });
 
+/** Parent-facing only (sign-in, connect, parent area): no links out of the child's area (design §9.4). */
+export const PRIVACY_URL = 'https://torahlearningtools.com/privacy#missions';
+
 export const S = {
   appName: en('My Missions'),
   // sign in / connect
@@ -14,7 +17,8 @@ export const S = {
   emailPlaceholder: en('you@example.com'),
   emailMe: en('Email me a sign-in link'),
   kidsAskParent: en('Kids: ask a parent to help.'),
-  unofficial: en('Unofficial helper. Not run by Tzivos Hashem.'),
+  unofficial: en('Beta: not fully tested, so check your missions on tzivoshashem.com. Unofficial helper, not run by or affiliated with Tzivos Hashem.'),
+  privacyPolicy: en('Privacy policy'),
   checkInbox: en('Check your email'),
   inboxBody: en('We sent a sign-in link. Open it on this device. It works once and expires in 10 minutes. Nothing there? Check spam, or try again.'),
   differentEmail: en('Use a different email'),
@@ -126,7 +130,7 @@ export const S = {
   lastErrorTitle: en('Last problem'),
   noErrors: en('No problems so far.'),
   shabbosNote: en('The Shabbos and Yom Tov screen is a courtesy, not a halachic safeguard. Times use a representative city for this device’s time zone, with 30 minutes extra at each end (90 minutes when the time zone is not one the app knows).'),
-  privacyNote: en('This is an unofficial helper, not run by Tzivos Hashem. It never removes a mark: mistakes are fixed on tzivoshashem.com. On this device it keeps only the last child, colours, sound and language settings and missions not yet sent.'),
+  privacyNote: en('This is an unofficial helper in beta, not run by or affiliated with Tzivos Hashem. It never removes a mark: mistakes are fixed on tzivoshashem.com. On this device it keeps only the last child, colours, sound and language settings and missions not yet sent.'),
   back: en('Back'),
   account: en('Signed in as'),
 } as const satisfies Record<string, Bilingual>;
