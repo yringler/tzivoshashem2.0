@@ -129,7 +129,7 @@ jobs:
           URL: ${{ steps.deploy.outputs.url }}
         run: |
           set -euo pipefail
-          curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors --max-time 10 "${URL%/}/healthz"
+          curl --fail --silent --show-error --retry 5 --retry-delay 3 --retry-all-errors --max-time 10 "${URL%/}/health"
           echo
 
       # Only after a healthy deploy. Relay secrets are not touched by the main Deploy workflow and survive
@@ -152,6 +152,6 @@ jobs:
           {
             echo "### Relay deployed"
             echo
-            echo "- URL: \`$url\` (healthz OK)"
+            echo "- URL: \`$url\` (health OK)"
             echo "- Key: \`$KEY_SECRET\` version $VERSION, pushed to both Workers with the URL"
           } >> "$GITHUB_STEP_SUMMARY"
