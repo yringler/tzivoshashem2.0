@@ -256,9 +256,10 @@ There is deliberately no disconnect, account deletion, removal, AI, print or lay
 send the parent to the sheets app for those.
 
 Headers are the same as the sheets app (`no-store`, `nosniff`, `X-Frame-Options: DENY`, HSTS). The CSP is
-`default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self';
-font-src 'self'; manifest-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none';
-form-action 'self'`. Inline SVG elements need nothing extra. `Permissions-Policy` turns off camera,
+`default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' https://stats.torahlearningtools.com;
+connect-src 'self' https://stats.torahlearningtools.com; font-src 'self'; manifest-src 'self'; object-src 'none';
+frame-ancestors 'none'; base-uri 'none'; form-action 'self'` (the stats host is the page-view counter loaded by
+`web/stats.js`: Counterscale, no cookies, off inside the Android and family apps). Inline SVG elements need nothing extra. `Permissions-Policy` turns off camera,
 microphone and geolocation.
 
 ### 2.3 Auth reuse and cross-subdomain cookies

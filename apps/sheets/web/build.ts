@@ -55,6 +55,7 @@ export async function buildWeb(opts: { minify?: boolean } = {}): Promise<void> {
   });
   await copyFile(join(here, 'index.html'), join(dist, 'index.html'));
   await copyFile(join(here, 'style.css'), join(dist, 'style.css'));
+  await copyFile(join(here, 'stats.js'), join(dist, 'stats.js'));
   await fonts();
 }
 

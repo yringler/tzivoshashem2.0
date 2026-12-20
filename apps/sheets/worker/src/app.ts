@@ -86,7 +86,7 @@ export const LIMITS = {
 } as const;
 
 export const APP_CSP =
-  "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+  "default-src 'self'; img-src 'self' data: blob:; style-src 'self'; script-src 'self' https://stats.torahlearningtools.com; connect-src 'self' https://stats.torahlearningtools.com; font-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
 /** `?week=` → a JDN inside the target week (JDN or yyyy-mm-dd); null/'' → undefined (current week). */
 export function parseWeekParam(s: string | null): Jdn | undefined {

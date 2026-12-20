@@ -62,7 +62,7 @@ export interface KidsRuntime {
 }
 
 export const KIDS_CSP =
-  "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; font-src 'self'; manifest-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
+  "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' https://stats.torahlearningtools.com; connect-src 'self' https://stats.torahlearningtools.com; font-src 'self'; manifest-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 export const KIDS_PERMISSIONS = 'camera=(), microphone=(), geolocation=()';
 
 /** `?week=`: a 7-digit JDN inside the wanted week; omitted = current week. Other formats → 400. */

@@ -65,6 +65,7 @@ export async function buildKidsWeb(opts: { minify?: boolean } = {}): Promise<{ g
   });
   await copyFile(join(here, 'index.html'), join(dist, 'index.html'));
   await copyFile(join(here, 'style.css'), join(dist, 'style.css'));
+  await copyFile(join(here, 'stats.js'), join(dist, 'stats.js'));
   await copyFile(join(here, 'manifest.webmanifest'), join(dist, 'manifest.webmanifest'));
   await writeFile(join(dist, 'icon.svg'), appIconSvg());
   await fonts();
